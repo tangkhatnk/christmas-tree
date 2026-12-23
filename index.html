@@ -614,6 +614,10 @@ const linkKey = new URLSearchParams(location.hash.slice(1)).get('chu'), viaLink 
 try { kept = localStorage.getItem('cay-thong-chu'); } catch {}
 let ownKey = linkKey || kept;
 if (viaLink) history.replaceState(null, '', location.pathname + location.search);
+// Mỗi người treo một món: máy chủ nhớ theo mã ngẫu nhiên của trình duyệt này, chủ cây thì không giới hạn
+const recall = k => { try { return localStorage.getItem(k); } catch { return null; } }, keep = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const device = recall('cay-thong-may') || crypto.randomUUID(); keep('cay-thong-may', device);
+let hungId = recall('cay-thong-da-treo'); const hung = () => !owner && items.get(hungId); // chủ cây gỡ món đó xuống thì được treo lại
 async function rpc(name, args) {
   const r = await fetch(API + name, { method: 'POST', headers: { apikey: PUBLIC_KEY, 'content-type': 'application/json' }, body: JSON.stringify(args), signal: AbortSignal.timeout(15000) });
   const t = await r.text(); if (!r.ok) { let code = ''; try { code = JSON.parse(t).message; } catch {} throw Object.assign(Error(code || 'HTTP ' + r.status), { code }); }
@@ -627,7 +631,7 @@ async function sync() { // chỉ tải món mới hoặc vừa đổi kể từ 
 const pull = () => line = line.then(sync, sync);
 const after = p => p.then(() => { pull().catch(() => {}); }); // ghi xong thì lấy lại cây ngay, lỡ lấy hụt thì lần sau có
 const remote = {
-  put: (id, d, text) => after(rpc('noel_hang', { p_id: id, p_item: d, p_letter: text })),
+  put: (id, d, text) => after(rpc('noel_hang', { p_id: id, p_item: d, p_letter: text, p_dev: device, p_key: ownKey }).then(() => { if (!owner) { hungId = id; keep('cay-thong-da-treo', id); } })),
   move: (id, p) => after(rpc('noel_move', { p_id: id, p_spot: p, p_key: ownKey })),
   drop: id => after(rpc('noel_drop', { p_id: id, p_key: ownKey })),
   read: id => rpc('noel_read', { p_id: id, p_key: ownKey }),
@@ -653,7 +657,7 @@ function say(text, ms = 4200, kind = '') { // popover để nổi lên trên c�
 }
 const nameOf = it => it.word ? it.word : it.img ? 'Tấm ảnh' : ART[it.shape][0];
 const titleOf = it => nameOf(it) + (it.to ? ' gửi ' + it.to : '') + (it.from ? ', từ ' + it.from : '');
-const allowed = () => { if (!store) say('Cây chưa sẵn sàng, đợi một chút nhé.', 4200, 'wait'); return !!store; };
+const allowed = () => { if (!store) say('Cây chưa sẵn sàng, đợi một chút nhé.', 4200, 'wait'); const it = store && !moving && hung(); if (it) { cam.goal = [Math.atan2(it.p[0], it.p[2]), .06]; held = -3; say('Mỗi người chỉ treo được một món, món của bạn đang ở đây.', 5000); } return !!store && !it; };
 const readable = it => it.letter && owner && left() <= 0; // khách không bao giờ đọc được lời thư
 $('art').innerHTML = Object.entries(ART).map(([k, [n]], i) => `<label title="${n}"><input type="radio" name="shape" id="s-${k}" value="${k}" aria-label="${n}"${i ? '' : ' checked'}><canvas width="120" height="120"></canvas></label>`).join('');
 $('tint').parentNode.insertAdjacentHTML('beforebegin', [['#cf4b5e', 'Đỏ'], ['#e0a63c', 'Vàng'], ['#3f8f5f', 'Xanh lá'], ['#4f7fd0', 'Xanh dương'], ['#a56cc9', 'Tím']].map(([c, n]) => `<button type="button" value="${c}" style="--c:${c}" title="${n}" aria-label="${n}"></button>`).join(''));
@@ -670,7 +674,7 @@ $('size').oninput = paintMark;
 $('art').onclick = e => { if (e.target.type === 'radio') { $('word').value = $('photo').value = shot = ''; paintMark(); } };
 $('word').oninput = () => { if ($('word').value) $('photo').value = shot = ''; paintMark(); };
 $('photo').onchange = () => { const file = $('photo').files[0]; if (!file) return; ready = shrink(file).then(x => { if ($('photo').files[0] === file) { shot = x; $('word').value = ''; paintMark(); } }, () => { $('photo').value = shot = ''; paintMark(); $('pickT').textContent = 'Ảnh này không đọc được'; }); };
-$('add').onclick = () => { if (!allowed()) return; $('seal').textContent = left(noelYear()) > 0 ? 'Lời thư niêm phong tới 0 giờ ngày 25/12/2026 và chỉ chủ cây đọc được. Tên gửi, ký tên và món treo thì ai cũng thấy.' : 'Chỉ chủ cây đọc được lời thư. Tên gửi, ký tên và món treo thì ai cũng thấy.'; $('ink').style.visibility = left(noelYear()) > 0 ? '' : 'hidden'; $('inkY').textContent = noelYear(); if (!$('photo').files.length) shot = ''; paintMark(); $('make').showModal(); };
+$('add').onclick = () => { if (!allowed()) return; $('seal').textContent = (owner ? '' : 'Mỗi người chỉ treo được một món và không tự gỡ được, xem kỹ rồi hãy treo nhé. ') + (left(noelYear()) > 0 ? 'Lời thư niêm phong tới 0 giờ ngày 25/12/2026, chỉ chủ cây đọc được. Tên gửi, ký tên và món treo thì ai cũng thấy.' : 'Chỉ chủ cây đọc được lời thư. Tên gửi, ký tên và món treo thì ai cũng thấy.'); $('ink').style.visibility = left(noelYear()) > 0 ? '' : 'hidden'; $('inkY').textContent = noelYear(); if (!$('photo').files.length) shot = ''; paintMark(); $('make').showModal(); };
 document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close(); } }));
 async function shrink(file) { const b = await createImageBitmap(file), n = Math.min(b.width, b.height), c = document.createElement('canvas'); c.width = c.height = 200; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 200, 200); x.drawImage(b, (b.width - n) / 2, (b.height - n) / 2, n, n, 0, 0, 200, 200); return c.toDataURL('image/jpeg', .82); }
@@ -691,7 +695,7 @@ async function hang(p) {
     if (moving) { await store.move(moving, p); say('Đã dời sang chỗ mới.', 4200, 'ok'); }
     else { const { text, ...d } = pending, year = noelYear(); await store.put(pending.key ??= crypto.randomUUID(), { ...d, p }, text); say(!text ? 'Đã treo lên cây.' : left(year) > 0 ? 'Đã treo và niêm phong. Hẹn mở vào Noel.' : 'Đã treo thư lên cây.', 4200, 'ok'); for (const i of ['word', 'photo', 'text', 'to', 'from']) $(i).value = ''; }
     endAim();
-  } catch (e) { say({ full: 'Cây đã đầy, chưa treo thêm được nữa.', too_many: 'Bạn treo hơi nhiều rồi, nghỉ một lúc rồi treo tiếp nhé.', bad_item: 'Món này không treo được, thử đổi ảnh hoặc rút ngắn thư nhé.' }[e?.code] || 'Chưa treo được, thư của bạn vẫn còn đây. Chạm lại để thử lần nữa.', 7000, 'bad'); }
+  } catch (e) { if (e?.code === 'already') endAim(); say({ already: 'Mỗi người chỉ treo được một món, bạn đã treo rồi.', full: 'Cây đã đầy, chưa treo thêm được nữa.', too_many: 'Bạn treo hơi nhiều rồi, nghỉ một lúc rồi treo tiếp nhé.', bad_item: 'Món này không treo được, thử đổi ảnh hoặc rút ngắn thư nhé.' }[e?.code] || 'Chưa treo được, thư của bạn vẫn còn đây. Chạm lại để thử lần nữa.', 7000, 'bad'); }
   busy = false;
 }
 let current = null, sure = false, opened = null, trouble = '';
