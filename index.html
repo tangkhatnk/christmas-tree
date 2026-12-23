@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cây thông gửi thư</title>
+<meta name="description" content="Treo đồ trang trí và giấu lời thư lên cây thông Noel. Thư niêm phong tới 0 giờ ngày 25/12.">
+<meta property="og:title" content="Cây thông gửi thư">
+<meta property="og:description" content="Treo một món lên cây và giấu lời thư bên trong. Noel mới mở.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<style>
+  :root { color-scheme:dark }
+  * { box-sizing:border-box; min-width:0 }
+  [hidden] { display:none !important }
+  body { margin:0; height:100dvh; overflow:hidden; background:#02030a; color:#e9dfe0; font:15px/1.5 system-ui,sans-serif }
+  #view { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:grab }
+  #view.px { image-rendering:pixelated }
+  #view:active { cursor:grabbing } #view.aim { cursor:crosshair }
+  #view:not(.aim):focus-visible { outline:2px solid #ff9dbb; outline-offset:-3px }
+  /* Góc trái: dấu bưu điện ngày mở thư, vòng ngoài khép dần theo lúc cây mọc */
+  #hud { position:fixed; left:20px; bottom:84px; display:flex; align-items:center; gap:12px; pointer-events:none; color:#f6e9d2; font-size:14px; line-height:1.35; text-shadow:0 1px 2px #02030a,0 0 10px #02030acc }
+  #hud svg { flex:none; width:66px; height:66px; rotate:-9deg; filter:drop-shadow(0 1px 3px #02030a) } #hud circle { transform:rotate(-90deg); transform-origin:center } #grow { stroke-dasharray:1; transition:stroke-dashoffset 1s linear }
+  #hud div { display:grid } #left { font-size:23px; line-height:1.25; color:#ffe08a; font-variant-numeric:tabular-nums }
+  @media (min-width:1180px) { #hud { bottom:18px } }
+  #bar { position:fixed; left:0; right:0; bottom:18px; display:flex; flex-wrap:wrap; gap:14px; align-items:center; justify-content:center; padding:0 10px; pointer-events:none } #bar > * { pointer-events:auto }
+  button { font:600 14px system-ui,sans-serif; color:#eaf0ff; background:#1c2c54; border:0; border-radius:6px; padding:10px 16px; min-height:44px; cursor:pointer; touch-action:manipulation }
+  button:hover { background:#294074 }
+  .go { background:#efe3cf; color:#2a1517 } .go:hover { background:#fff6e6 }
+  .send { background:#c2384c; color:#fff } .send:hover { background:#d4485c }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, .art input:focus-visible + canvas { outline:2px solid #ff9dbb; outline-offset:2px }
+  /* Hàng nút: nhãn quà để treo, con tem để xem đồ đã treo, ba nút nhỏ chỉnh cảnh */
+  #bar button { position:relative; isolation:isolate; min-height:46px; white-space:nowrap }
+  #bar button::before { content:''; position:absolute; z-index:-1; inset:0 }
+  #add { background:none; padding:0 20px 0 36px; font-size:15px; transform-origin:16px 50%; transition:rotate .18s ease-out }
+  #add::before { background:linear-gradient(#d0475b,#b52f43); border-radius:0 8px 8px 0; clip-path:polygon(13px 0,100% 0,100% 100%,13px 100%,0 68%,0 32%) }
+  #add::after { content:''; position:absolute; left:13px; top:50%; width:11px; height:11px; margin-top:-5.5px; border:2.5px solid #ffe08a; border-radius:50%; background:#101c3a }
+  #add:hover { background:none; rotate:-3deg } #add:hover::before { background:linear-gradient(#dc566a,#c2384c) }
+  #all { display:flex; align-items:center; gap:8px; padding:0 16px; background:none; color:#33201c; font-size:15px } #all:hover { background:none }
+  #all::before { inset:-5px; background:#f6e9d2; clip-path:inset(5px); --hole:radial-gradient(circle,#0000 2.3px,#000 2.8px) 0 0/9px 9px round; -webkit-mask:linear-gradient(#000 0 0) center/calc(100% - 18px) calc(100% - 18px) no-repeat,var(--hole); mask:linear-gradient(#000 0 0) center/calc(100% - 18px) calc(100% - 18px) no-repeat,var(--hole) } #all:hover::before { background:#fffaf0 }
+  #all svg { color:#2f6b4a } #count { min-width:22px; padding:0 6px; border-radius:11px; background:#c2384c; color:#fff; font-size:13px; line-height:22px; text-align:center; font-variant-numeric:tabular-nums }
+  #view3 { display:flex; padding:3px; border-radius:26px; background:#101c3ae6; box-shadow:0 0 0 1px #3a578a }
+  #view3 button { display:grid; grid-auto-flow:column; place-items:center; min-width:44px; min-height:40px; padding:0; border-radius:22px; background:none; color:#b9c6e2 } #view3 button:hover { background:#1c2c54; color:#fff }
+  #view3 svg { display:block; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round } #spin[aria-pressed=true] { color:#ffe08a }
+  #style { gap:2px; padding:0 4px } #style span { display:grid; place-items:center; width:34px; height:32px; border-radius:16px; font:700 16px Georgia,serif } #style .on { background:#ffe08a; color:#101c3a } #style rect { fill:currentColor; stroke:none }
+  @media (hover:hover) { #view3 button:hover::after, #view3 button:focus-visible::after { content:attr(aria-label); position:absolute; bottom:calc(100% + 10px); left:50%; translate:-50%; padding:6px 10px; border-radius:6px; background:#101c3a; color:#eaf0ff; font:13px/1.3 system-ui,sans-serif; pointer-events:none } }
+  /* Đang cầm một món: con tem của món đó ló ra khỏi thanh, nằm đúng chỗ hàng nút */
+  #aim { position:fixed; bottom:18px; left:50%; translate:-50%; width:max-content; max-width:calc(100% - 20px); display:flex; align-items:center; gap:8px; padding:9px 10px 9px 88px; border-radius:14px; background:#101c3af2; box-shadow:0 0 0 1px #3a578a,0 8px 30px #02030a99 }
+  #aim .stamp { position:absolute; left:14px; bottom:10px; width:60px; height:70px; padding:6px; rotate:-6deg } #aim .stamp canvas { width:48px; height:48px }
+  #aim p { display:grid; margin:0 14px 0 0; line-height:1.3; font-size:14px; color:#b9c6e2 } #aim b { font-size:16px; color:#fff }
+  #stop { background:none; color:#b9c6e2 } #stop:hover { background:#1c2c54; color:#fff }
+  /* Thông báo: tấm thẻ giấy thả xuống bằng hai sợi dây từ mép trên */
+  #say { position:fixed; inset:0 auto auto 50%; translate:-50%; width:max-content; max-width:min(440px,calc(100% - 24px)); margin:0; padding:20px 0 0; border:0; background:none; overflow:visible; pointer-events:none; transform-origin:50% 0 }
+  #say::before { content:''; position:absolute; top:0; left:20px; right:20px; height:28px; border:solid #e9c062; border-width:0 1.5px }
+  #say p { display:flex; align-items:center; gap:10px; margin:0; padding:13px 18px 11px; border-radius:3px; color:#33201c; font-weight:600; line-height:1.4; text-wrap:pretty; background:radial-gradient(circle at 21px 8px,#8a6a2c 0 2.5px,#0000 3px),radial-gradient(circle at calc(100% - 21px) 8px,#8a6a2c 0 2.5px,#0000 3px),#f6e9d2; box-shadow:0 8px 22px #02030a99 }
+  #say i { flex:none; display:grid; place-items:center; width:22px; height:22px; border-radius:50%; color:#fff; font:800 14px/1 system-ui,sans-serif } #say i:empty { display:none }
+  #say .ok i { background:#2f6b4a } #say .bad i { background:#c2384c } #say .wait i { display:block; border:3px solid #d8c19a; border-top-color:#c2384c }
+  @media (prefers-reduced-motion:no-preference) { #say { animation:drop .55s cubic-bezier(.3,.8,.4,1) } @keyframes drop { 0% { transform:translateY(-100%) } 50% { transform:rotate(1.8deg) } 76% { transform:rotate(-.9deg) } } #say .wait i { animation:turn 1s linear infinite } @keyframes turn { to { transform:rotate(1turn) } } }
+  dialog { color:#dfe6f5; background:#101c3a; border:0; border-radius:14px; padding:20px; width:min(420px,calc(100vw - 20px)); max-height:calc(100dvh - 24px); overflow:auto; box-shadow:0 20px 70px #000c }
+  dialog::backdrop { background:#02030a80 }
+  #make { margin:auto 20px auto auto }
+  h2 { margin:0 0 12px; font-size:20px; line-height:1.2; color:#fff }
+  fieldset { border:0; padding:0; margin:0 0 14px } legend, label { color:#b9c6e2; font-size:14px }
+  .art { display:grid; grid-template-columns:repeat(6,1fr); gap:4px }
+  .art label { position:relative; cursor:pointer }
+  .art input { position:absolute; opacity:0; inset:0; width:100%; height:100%; margin:0; cursor:pointer }
+  .art canvas { display:block; width:100%; aspect-ratio:1; border-radius:10px; padding:4px; transition:scale .16s ease-out }
+  .art label:hover canvas { scale:1.1 }
+  .art:not(.off) input:checked + canvas { background:#27406e; box-shadow:0 0 0 2px #ffe08a }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px }
+  input:not([type=radio]), textarea { width:100%; display:block; margin-top:4px; font:16px/1.45 system-ui,sans-serif; color:#fff; background:#0a1430; border:1px solid #3a578a; border-radius:6px; padding:9px 10px; min-height:44px }
+  input[type=range] { padding:0; border:0; background:none; accent-color:#ffe08a }
+  ::placeholder { color:#93a3c6; opacity:1 }
+  #make { padding-bottom:0; scrollbar-width:thin; scrollbar-color:#3a578a #101c3a }
+  .x { position:absolute; top:10px; right:10px; width:44px; padding:0; background:none; font-size:24px; font-weight:400; line-height:1 } .x:hover { background:#1c2c54 }
+  #make .own { display:grid; grid-template-columns:1fr auto; gap:8px; margin:0 0 14px } #make .own input { margin:0 }
+  .pick { position:relative; display:flex; align-items:center; max-width:150px; min-height:44px; padding:0 14px; border-radius:6px; background:#1c2c54; color:#eaf0ff; font-weight:600; line-height:1.2; cursor:pointer } .pick:hover { background:#294074 }
+  .pick input:not([type=radio]), .dye label input:not([type=radio]) { position:absolute; inset:0; width:100%; height:100%; min-height:0; margin:0; opacity:0; cursor:pointer }
+  .pick:focus-within, .dye label:focus-within { outline:2px solid #ff9dbb; outline-offset:2px }
+  #make .look { display:grid; grid-template-columns:auto 1fr; gap:20px; margin-bottom:16px }
+  .dye { display:flex; gap:7px; margin-top:6px }
+  .dye button, .dye label { position:relative; width:30px; height:30px; min-height:0; padding:0; border-radius:50%; cursor:pointer; background:var(--c) }
+  .dye label { background:radial-gradient(circle,var(--c) 0 7px,#101c3a 7.5px 9px,#0000 9.5px),conic-gradient(#e85b6b,#e8b244,#57a03f,#4f8fd0,#a56cc9,#e85b6b) }
+  .dye .on { box-shadow:0 0 0 2px #101c3a,0 0 0 4px #ffe08a }
+  /* Tấm thiệp: viền phong bì thư máy bay, tem là món đang chọn, dấu bưu điện là ngày được mở */
+  .post { background:#f6e9d2; color:#33201c; border:7px solid #c2384c; border-image:repeating-linear-gradient(-45deg,#c2384c 0 9px,#f6e9d2 9px 16px,#2f6b4a 16px 25px,#f6e9d2 25px 32px) 7 }
+  .post { display:grid; grid-template-columns:1fr 100px; gap:0 14px; padding:14px 16px 12px; color-scheme:light }
+  .post label { color:#7a4a3e; font-size:14px }
+  #make .post input, #make .post textarea { margin:0; padding:0; border:0; border-radius:0; background:none; color:#33201c; font:17px/28px Georgia,'Times New Roman',serif }
+  #make .post input { min-height:34px; border-bottom:1px solid #cdb48f }
+  #make .post textarea { grid-column:1/-1; min-height:113px; max-height:225px; margin:6px 0 10px; resize:none; field-sizing:content; background:repeating-linear-gradient(#0000 0 27px,#dcc7a4 27px 28px) local }
+  .post ::placeholder { color:#80664f }
+  .post .sign { grid-column:1/-1; display:flex; align-items:baseline; gap:8px; width:62%; margin-left:auto; white-space:nowrap }
+  .post .stamp { grid-column:2; grid-row:1/3 }
+  .stamp { display:block; width:100px; height:120px; padding:9px; background:#fffaf0; rotate:2deg; --hole:radial-gradient(circle,#0000 2.7px,#000 3.2px) -5px -5px/10px 10px; -webkit-mask:linear-gradient(#000 0 0) center/calc(100% - 10px) calc(100% - 10px) no-repeat,var(--hole); mask:linear-gradient(#000 0 0) center/calc(100% - 10px) calc(100% - 10px) no-repeat,var(--hole) }
+  .stamp > * { height:100%; overflow:hidden; display:grid; place-items:center; background:radial-gradient(circle at 20% 18%,#fff 0 1px,#0000 1.5px),radial-gradient(circle at 78% 12%,#ffe9b0 0 1.2px,#0000 1.7px),radial-gradient(circle at 88% 46%,#fff 0 1px,#0000 1.5px),radial-gradient(circle at 10% 55%,#fff 0 1px,#0000 1.5px),radial-gradient(120% 60% at 40% 116%,#dfe8f7 0 55%,#0000 56%),linear-gradient(var(--sky,#0c1736,#3a578a)) }
+  .stamp canvas { width:82px; height:82px } #mark { transition:scale .2s cubic-bezier(.2,1.4,.4,1) }
+  .ink { display:block; width:118px; height:58px; margin:6px 0 0 -2px; rotate:-5deg; color:#7a4a3e; opacity:.75 }
+  #seal { margin:12px 0 0; font-size:14px; color:#b9c6e2 }
+  #make .end { position:sticky; bottom:0; margin:0 -4px; padding:14px 4px 18px; background:#101c3a }
+  @media (prefers-reduced-motion:no-preference) { dialog[open] { animation:slip .26s cubic-bezier(.2,.8,.3,1) } @keyframes slip { from { transform:translateY(18px) } } }
+  .end { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px } .end .go, .end .send { flex:1 }
+  /* Thẻ của một món: thư thì là tấm thiệp gấp kín có dấu sáp, mở ra mới thấy lời; đồ trang trí thì chỉ có con tem lớn */
+  #card .x { position:sticky; float:right; top:-10px; right:auto; z-index:1; margin:-10px -10px -34px 0; border-radius:50%; background:#101c3a } #card .x:hover { background:#1c2c54 }
+  #card h2 { padding-right:36px; outline:0; overflow-wrap:anywhere }
+  #env { position:relative; padding-bottom:40px; margin-bottom:42px }
+  #addr { display:grid; align-content:start; gap:4px; font:20px/1.3 Georgia,'Times New Roman',serif; overflow-wrap:anywhere } #addr small { font:14px/1.3 system-ui,sans-serif; color:#7a4a3e; margin-right:7px }
+  #fold { grid-column:1/-1; display:grid; grid-template-rows:0fr; transition:grid-template-rows .7s cubic-bezier(.3,.7,.2,1) } #fold > div { overflow:hidden }
+  #paper { margin-top:12px; font:17px/28px Georgia,'Times New Roman',serif; white-space:pre-wrap; overflow-wrap:anywhere; background:repeating-linear-gradient(#0000 0 27px,#dcc7a4 27px 28px) }
+  #sign { margin:12px 0 0; text-align:right; font:italic 18px/1.4 Georgia,'Times New Roman',serif; overflow-wrap:anywhere }
+  #env.open { padding-bottom:16px; margin-bottom:14px } #env.open #fold { grid-template-rows:1fr }
+  #crack { top:auto; bottom:-38px; width:68px; height:68px; min-height:0; margin-left:-34px; padding:0; font-size:28px; opacity:1; background:radial-gradient(circle,#b52f43 0 22px,#8c1f31 23px 25px,#c2384c 26px); transition:scale .35s ease-in,opacity .35s ease-in }
+  #crack:disabled { cursor:default } .open #crack { scale:1.7; opacity:0; pointer-events:none }
+  #env.solo { grid-template-columns:1fr; justify-items:center; gap:14px; padding:8px 0 0; margin:0; border:0; background:none; text-align:center } .solo .ink, .solo #fold, .solo #crack { display:none }
+  .solo .stamp { grid-column:1; grid-row:1; width:160px; height:190px; padding:12px } .solo .stamp canvas { width:132px; height:132px } .solo #addr { color:#dfe6f5; font:16px/1.4 system-ui,sans-serif } .solo #addr small { color:#b9c6e2; font-size:16px }
+  #wait { font:700 30px/1.2 system-ui,sans-serif; font-variant-numeric:tabular-nums; text-align:center; color:#ffe08a } #note { text-align:center; color:#b9c6e2 } #card .end button { flex:1 }
+  @media (prefers-reduced-motion:no-preference) { #crack:enabled { animation:beat 1.8s ease-in-out infinite } @keyframes beat { 50% { transform:scale(1.09) } } }
+  @media (prefers-reduced-motion:reduce) { #fold, #crack { transition:none } }
+  /* Danh sách: mỗi món là một con tem, thư còn niêm phong thì đóng dấu sáp */
+  #list { width:min(620px,calc(100vw - 20px)); padding-top:0; scrollbar-width:thin; scrollbar-color:#3a578a #101c3a }
+  #list header { position:sticky; top:0; z-index:1; margin:0 -20px; padding:20px 20px 12px; background:#101c3a } #list h2 { margin:0; outline:0 }
+  #list h3 { margin:14px 0 10px; font-size:15px; color:#b9c6e2; font-weight:600 }
+  .sheet { display:grid; grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:18px 8px }
+  .sheet button { position:relative; display:grid; justify-items:center; align-content:start; gap:2px; padding:6px 2px; background:none; font-size:14px; line-height:1.35; text-align:center }
+  .sheet .stamp { rotate:var(--tilt); margin-bottom:6px; transition:rotate .18s ease-out,scale .18s ease-out } .sheet button:hover .stamp { rotate:0deg; scale:1.06 }
+  .sheet b, .sheet small { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; max-width:100%; overflow-wrap:anywhere } .sheet small { font-size:13px; font-weight:400; color:#b9c6e2 }
+  .wax { position:absolute; left:50%; top:96px; width:34px; height:34px; margin-left:24px; display:grid; place-items:center; rotate:-12deg; border-radius:47% 53% 50% 50%/52% 46% 54% 48%; background:radial-gradient(circle,#b52f43 0 11px,#8c1f31 11.5px 12.5px,#c2384c 13px); box-shadow:0 2px 5px #0008,inset 0 1px 1px #ff9dab80; color:#ffd9cf; font-size:15px }
+  #rows .none { display:grid; justify-items:center; gap:14px; padding:12px 0 8px; text-align:center }
+  p { margin:6px 0 }
+  @media (max-width:640px) {
+    #make { margin:auto auto 0; width:100vw; max-width:100vw; border-radius:14px 14px 0 0; max-height:92dvh; padding:16px 16px 0 }
+    #list { width:calc(100vw - 12px); max-width:none; padding:0 14px 18px } #list header { margin:0 -14px; padding:16px 14px 10px }
+    #make .look { gap:14px } .dye { gap:6px }
+    #hud { left:14px; bottom:74px; gap:10px } #hud svg { width:58px; height:58px } #left { font-size:21px } #bar { bottom:12px; gap:8px 6px; padding:0 6px } #all span { display:none } #bar #all { padding:0 9px; gap:5px } #bar #add { padding:0 11px 0 29px; font-size:14px } #add::after { left:11px }
+    #aim { bottom:12px; width:calc(100% - 20px); display:grid; grid-template-columns:1fr auto; gap:10px 8px; padding:12px 12px 12px } #aim p { grid-column:1/-1; margin:0 0 0 72px; min-height:38px; align-content:center } #aim .stamp { left:12px; top:-14px; bottom:auto } #auto { background:#1c2c54 }
+    #view3 button { min-width:40px } #style { gap:0; padding:0 } #style span { width:32px } button { padding:10px 12px }
+  }
+  @media (max-width:374px) { #hud { bottom:128px } }
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" role="img" aria-label="Cây thông Noel 3D ghép từ hàng nghìn chữ cái phát sáng. Kéo hoặc dùng phím mũi tên để xoay 360 độ."></canvas>
+<div id="hud" aria-hidden="true">
+  <svg viewBox="0 0 58 58" fill="none" stroke="currentColor"><circle id="grow" cx="29" cy="29" r="27" stroke-width="2" pathLength="1"/><circle cx="29" cy="29" r="22" stroke-width=".9"/><g fill="currentColor" stroke="none" text-anchor="middle" font-family="Georgia,serif" font-weight="700"><text x="29" y="30" font-size="13">25.12</text><text id="hudY" x="29" y="42" font-size="10"></text></g></svg>
+  <div><span id="label"></span><b id="left"></b><span id="tally"></span></div>
+</div>
+<div id="bar">
+  <button id="add" class="send">Treo lên cây</button>
+  <button id="all"><svg width="18" height="20" viewBox="0 0 18 20" fill="currentColor" aria-hidden="true"><path d="M9 0l4.5 6h-2.2l4 5h-2.5L18 16.500H0L5.2 11H2.700l4-5H4.500zM7.5 17h3v3h-3z"/></svg><span>Trên cây</span><b id="count">0</b></button>
+  <div id="view3" role="group" aria-label="Cảnh">
+    <button id="spin"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 15.700C5.3 15.1 3 13.7 3 12c0-2.3 4-4 9-4s9 1.7 9 4-4 4-9 4h-.5M14 13l-3 3 3 3M12 2.500v2.500M12 19.500v2"/></svg></button>
+    <button id="style"><span><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="1" width="5" height="5"/><rect x="12" y="1" width="5" height="5"/><rect x="6.5" y="6.5" width="5" height="5"/><rect x="1" y="12" width="5" height="5"/><rect x="12" y="12" width="5" height="5"/></svg></span><span>Aa</span></button>
+    <button id="again" aria-label="Xem lại cảnh cây mọc"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 3l1.7 3.5 3.8.5-2.8 2.7.7 3.8-3.4-1.8-3.4 1.8.7-3.800L10 7l3.8-.5zM9 14l-6 6M12.5 16.500L9 20M6.5 11.500L4 14"/></svg></button>
+  </div>
+</div>
+<div id="aim" hidden>
+  <div class="stamp" id="aimStamp" aria-hidden="true"><div><canvas id="aimArt" width="144" height="144"></canvas></div></div>
+  <p role="status"><b id="aimT"></b><span>Kéo để xoay cây trước nếu cần</span></p>
+  <button id="auto"></button><button id="stop">Huỷ</button>
+</div>
+<div id="say" role="status" popover="manual" hidden><p><i aria-hidden="true"></i><span></span></p></div>
+
+<dialog id="make" aria-labelledby="makeT"><form id="form">
+  <h2 id="makeT">Treo gì lên cây?</h2>
+  <fieldset aria-label="Món treo"><div class="art" id="art"></div></fieldset>
+  <div class="own">
+    <input id="word" maxlength="24" placeholder="Hoặc gõ chữ, emoji 🦌" aria-label="Hoặc gõ chữ, emoji" autocomplete="off">
+    <label class="pick"><span id="pickT">Dùng ảnh</span><input id="photo" type="file" accept="image/*"></label>
+  </div>
+  <div class="look">
+    <div role="group" aria-labelledby="dyeT"><label id="dyeT" for="tint" style="display:block">Màu</label><div class="dye" id="dye"><label title="Màu khác"><input id="tint" type="color" value="#cf4b5e" aria-label="Màu khác"></label></div></div>
+    <label>Kích cỡ<input id="size" type="range" min="0.5" max="3" step="0.1" value="1"></label>
+  </div>
+  <div class="post">
+    <label>Gửi cho<input id="to" maxlength="60" autocomplete="off"></label>
+    <svg class="ink" id="ink" viewBox="0 0 118 58" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="29" cy="29" r="26"/><circle cx="29" cy="29" r="21.5" stroke-width=".8"/><path d="M58 17q7-5 14 0t14 0 14 0 14 0M59 26q7-5 14 0t14 0 14 0 13 0M59 35q7-5 14 0t14 0 14 0 13 0M58 44q7-5 14 0t14 0 14 0 14 0"/><g fill="currentColor" stroke="none" text-anchor="middle" font-family="Georgia,serif" font-weight="700"><text x="29" y="29" font-size="13">25.12</text><text id="inkY" x="29" y="41" font-size="10"></text></g></svg>
+    <div class="stamp" aria-hidden="true"><div><canvas id="mark" width="240" height="240"></canvas></div></div>
+    <textarea id="text" maxlength="5000" rows="4" aria-label="Lời thư giấu bên trong, không bắt buộc" placeholder="Viết điều muốn gửi gắm, hoặc để trống…"></textarea>
+    <label class="sign">Ký tên<input id="from" maxlength="60" autocomplete="off"></label>
+  </div>
+  <p id="seal"></p>
+  <div class="end"><button class="send">Chọn chỗ treo</button></div>
+  <button type="button" class="x" data-close aria-label="Đóng">×</button>
+</form></dialog>
+
+<dialog id="card" aria-labelledby="cardT">
+  <button class="x" data-close aria-label="Đóng">×</button>
+  <h2 id="cardT" tabindex="-1" autofocus></h2>
+  <div class="post" id="env">
+    <div id="addr"></div>
+    <div class="stamp" id="cardStamp" aria-hidden="true"><div><canvas id="cardArt" width="264" height="264"></canvas></div></div>
+    <div id="fold"><div><div id="paper"></div><p id="sign"></p></div></div>
+    <button class="wax" id="crack" aria-label="Mở thư">♥</button>
+  </div>
+  <div id="wait"></div><p id="note" role="status"></p>
+  <div class="end"><button id="move">Dời chỗ</button><button id="drop">Gỡ xuống</button></div>
+</dialog>
+
+<dialog id="list" aria-labelledby="listT"><header><h2 id="listT" tabindex="-1" autofocus>Đang treo trên cây</h2><button class="x" data-close aria-label="Đóng">×</button></header><div id="rows"></div></dialog>
+
+<script>
+{
+// ---- Đổi hai dòng này để tặng riêng cho một người ----
+const WORDS = 'merrychristmas♥';  // các chữ ghép thành cây thông (viết liền, lặp lại)
+const LABEL = 'Đếm ngược tới Noel'; // dòng chữ trên đồng hồ ở góc dưới bên trái
+
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const TAU = Math.PI * 2, view = $('view'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let seed = 11;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const mix3 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+
+// ---------- Ngày Noel ----------
+let skew = 0; // lệch giữa giờ máy và giờ máy chủ, để chỉnh đồng hồ máy cũng không mở thư sớm được
+const now = () => Date.now() + skew;
+// Trang này chỉ dùng cho Noel 2026. Giờ mở thư do máy chủ quyết định, trang chỉ hiển thị lại
+let opens = Date.UTC(2026, 11, 24, 17); // 0 giờ 25/12/2026 giờ Việt Nam
+const noelYear = () => 2026, left = () => opens - now();
+const two = n => String(n).padStart(2, '0');
+const countdown = ms => { const s = Math.ceil(ms / 1000), d = Math.floor(s / 86400); return (d ? d + ' ngày ' : '') + [s / 3600 % 24, s / 60 % 60, s % 60].map(v => two(Math.floor(v))).join(':'); };
+
+// ---------- Hình các món treo, vẽ trên ô 160 x 160 ----------
+const shade = (c, k) => { const v = hex(c).map(x => Math.round(255 * clamp(k > 0 ? x + (1 - x) * k : x * (1 + k)))); return `rgb(${v})`; };
+const poly = (g, pts) => { g.beginPath(); pts.forEach(p => g.lineTo(...p)); g.closePath(); };
+const starPts = (x, y, R, r, n = 5) => Array.from({ length: n * 2 }, (_, i) => { const a = i * Math.PI / n - Math.PI / 2, q = i % 2 ? r : R; return [x + Math.cos(a) * q, y + Math.sin(a) * q]; });
+const ART = {
+  thu: ['Lá thư', (g, c) => {
+    g.fillStyle = '#fff1d8'; g.beginPath(); g.roundRect(14, 42, 132, 90, 7); g.fill();
+    g.strokeStyle = '#c9a878'; g.lineWidth = 3; g.beginPath(); g.moveTo(17, 130); g.lineTo(66, 88); g.moveTo(143, 130); g.lineTo(94, 88); g.stroke();
+    g.fillStyle = '#ffdfae'; poly(g, [[16, 44], [144, 44], [80, 100]]); g.fill(); g.stroke();
+    g.fillStyle = shade(c, -.25); g.beginPath(); g.arc(80, 94, 19, 0, TAU); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(80, 93, 16, 0, TAU); g.fill();
+    heart(g, 80, 94, 8); g.fillStyle = '#ffe9d6'; g.fill(); }],
+  chau: ['Quả châu', (g, c) => {
+    const r = g.createRadialGradient(58, 68, 4, 80, 90, 60); r.addColorStop(0, '#fff'); r.addColorStop(.16, shade(c, .5)); r.addColorStop(.55, c); r.addColorStop(1, shade(c, -.65));
+    g.fillStyle = r; g.beginPath(); g.arc(80, 90, 54, 0, TAU); g.fill(); g.fillStyle = '#e9c062'; g.fillRect(68, 27, 24, 13);
+    g.strokeStyle = '#ffffff70'; g.lineWidth = 5; g.beginPath(); g.ellipse(80, 90, 51, 13, 0, .1, Math.PI - .1); g.stroke(); }],
+  sao: ['Ngôi sao', (g, c) => { poly(g, starPts(80, 90, 62, 27)); g.fillStyle = c; g.fill();
+    for (let i = 0; i < 5; i++) { const p = starPts(80, 90, 62, 27); poly(g, [[80, 90], p[i * 2], p[i * 2 + 1]]); g.fillStyle = shade(c, .5); g.fill(); } }],
+  tim: ['Trái tim', (g, c) => { const r = g.createRadialGradient(58, 66, 3, 80, 88, 70); r.addColorStop(0, '#fff'); r.addColorStop(.22, shade(c, .4)); r.addColorStop(.6, c); r.addColorStop(1, shade(c, -.5)); heart(g, 80, 92, 56); g.fillStyle = r; g.fill(); }],
+  chuong: ['Chuông', (g, c) => { const r = g.createLinearGradient(30, 0, 130, 0); r.addColorStop(0, shade(c, -.4)); r.addColorStop(.35, shade(c, .55)); r.addColorStop(1, shade(c, -.5));
+    g.fillStyle = shade(c, -.5); g.beginPath(); g.arc(80, 130, 13, 0, TAU); g.fill(); g.fillStyle = r; g.beginPath(); g.moveTo(22, 124); g.bezierCurveTo(44, 104, 34, 34, 80, 32); g.bezierCurveTo(126, 34, 116, 104, 138, 124); g.closePath(); g.fill();
+    g.fillStyle = shade(c, .3); g.beginPath(); g.roundRect(18, 118, 124, 11, 5); g.fill(); }],
+  keo: ['Kẹo gậy', (g, c) => { g.lineCap = 'round'; const hook = () => { g.beginPath(); g.moveTo(100, 142); g.lineTo(100, 60); g.arc(74, 60, 26, 0, Math.PI, true); g.lineTo(48, 70); };
+    g.strokeStyle = '#fff6f0'; g.lineWidth = 23; hook(); g.stroke(); g.lineCap = 'butt'; g.setLineDash([13, 14]); g.strokeStyle = c; hook(); g.stroke(); g.setLineDash([]); }],
+  no: ['Nơ', (g, c) => { g.fillStyle = shade(c, -.35); poly(g, [[72, 84], [40, 144], [62, 138], [84, 92]]); g.fill(); poly(g, [[88, 84], [120, 144], [98, 138], [76, 92]]); g.fill();
+    g.fillStyle = c; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(80, 80); g.bezierCurveTo(80 + s * 34, 30, 80 + s * 78, 36, 80 + s * 66, 82); g.bezierCurveTo(80 + s * 76, 122, 80 + s * 34, 124, 80, 80); g.fill(); }
+    g.fillStyle = shade(c, .4); g.beginPath(); g.roundRect(65, 65, 30, 31, 9); g.fill(); }],
+  qua: ['Hộp quà', (g, c) => { g.fillStyle = shade(c, -.15); g.fillRect(28, 68, 104, 74); g.fillStyle = c; g.fillRect(20, 50, 120, 25); g.fillStyle = '#ffe2a0'; g.fillRect(70, 50, 20, 92);
+    g.strokeStyle = '#ffe2a0'; g.lineWidth = 9; g.beginPath(); g.ellipse(60, 38, 18, 10, .5, 0, TAU); g.stroke(); g.beginPath(); g.ellipse(100, 38, 18, 10, -.5, 0, TAU); g.stroke(); }],
+  tuyet: ['Bông tuyết', (g, c) => { g.strokeStyle = shade(c, .72); g.lineWidth = 8; g.lineCap = 'round'; for (let i = 0; i < 6; i++) { g.save(); g.translate(80, 88); g.rotate(i * TAU / 6); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -60); g.moveTo(-15, -52); g.lineTo(0, -36); g.lineTo(15, -52); g.moveTo(-11, -32); g.lineTo(0, -21); g.lineTo(11, -32); g.stroke(); g.restore(); } }],
+  nguoi: ['Người tuyết', (g, c) => { g.fillStyle = '#eaf3ff'; g.beginPath(); g.arc(80, 112, 36, 0, TAU); g.fill(); g.beginPath(); g.arc(80, 62, 27, 0, TAU); g.fill();
+    g.fillStyle = '#23202b'; g.fillRect(50, 38, 60, 7); g.fillRect(60, 14, 40, 26); for (const [x, y, r] of [[70, 58, 4], [90, 58, 4], [80, 106, 4], [80, 124, 4]]) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+    g.fillStyle = '#ff8a2b'; poly(g, [[80, 63], [80, 71], [104, 69]]); g.fill(); g.fillStyle = c; g.beginPath(); g.roundRect(54, 82, 52, 12, 6); g.fill(); g.fillRect(88, 88, 13, 30); }],
+  tat: ['Chiếc tất', (g, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(50, 46); g.lineTo(104, 46); g.lineTo(104, 92); g.bezierCurveTo(150, 100, 144, 142, 112, 142); g.lineTo(76, 142); g.bezierCurveTo(48, 140, 50, 112, 50, 100); g.closePath(); g.fill();
+    g.fillStyle = shade(c, .4); g.beginPath(); g.arc(122, 122, 19, -1.2, 2.2); g.fill(); g.fillStyle = '#fff6ec'; g.beginPath(); g.roundRect(42, 28, 70, 26, 11); g.fill(); }],
+  nen: ['Ngọn nến', (g, c) => { const r = g.createRadialGradient(80, 44, 2, 80, 44, 42); r.addColorStop(0, '#fff3b0'); r.addColorStop(1, '#ff9a2000'); g.fillStyle = r; g.fillRect(34, 2, 92, 88);
+    g.fillStyle = '#ffd34d'; g.beginPath(); g.moveTo(80, 14); g.bezierCurveTo(104, 48, 92, 62, 80, 62); g.bezierCurveTo(68, 62, 56, 48, 80, 14); g.fill(); g.fillStyle = c; g.beginPath(); g.roundRect(60, 66, 40, 78, 6); g.fill(); g.fillStyle = shade(c, .45); g.fillRect(66, 70, 8, 70); }],
+};
+function heart(g, x, y, r) { g.beginPath(); g.moveTo(x, y + r * .95); g.bezierCurveTo(x - r * 1.75, y - r * .15, x - r * .85, y - r * 1.25, x, y - r * .45); g.bezierCurveTo(x + r * .85, y - r * 1.25, x + r * 1.75, y - r * .15, x, y + r * .95); }
+function drawArt(cv, it, done) { // vẽ món treo rồi thêm viền kem phát sáng quanh nó
+  const pad = document.createElement('canvas'), edge = document.createElement('canvas'), out = cv.getContext('2d'); pad.width = edge.width = cv.width; pad.height = edge.height = cv.height;
+  const g = pad.getContext('2d'); g.scale(cv.width / 160, cv.height / 160); g.translate(8, 8); g.scale(.9, .9);
+  const finish = () => {
+    const x = edge.getContext('2d'), r = cv.width * .02; for (let i = 0; i < 16; i++) x.drawImage(pad, Math.cos(i / 16 * TAU) * r, Math.sin(i / 16 * TAU) * r);
+    x.globalCompositeOperation = 'source-in'; x.fillStyle = /\p{L}|\p{N}/u.test(it.word || '') ? '#1a0b0d' : '#fff1dc'; x.fillRect(0, 0, cv.width, cv.height); out.clearRect(0, 0, cv.width, cv.height); out.drawImage(edge, 0, 0); out.drawImage(pad, 0, 0); done?.();
+  };
+  const loop = () => { g.strokeStyle = '#f2cf7c'; g.lineWidth = 4; g.beginPath(); g.arc(80, 13, 8, 0, TAU); g.stroke(); };
+  if (it.img) {
+    const im = new Image();
+    im.onload = () => { g.fillStyle = '#fff6ea'; g.fillRect(16, 22, 128, 134); g.drawImage(im, 23, 29, 114, 114); loop(); finish(); };
+    im.src = it.img; return;
+  }
+  if (it.word) {
+    g.strokeStyle = '#f2cf7c'; g.lineWidth = 3; g.beginPath(); g.moveTo(80, 20); g.lineTo(80, 60); g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    const w = it.word.split(/\s+/), lines = []; for (const x of w) { const last = lines.length - 1; if (last >= 0 && (lines[last] + x).length < 7) lines[last] += ' ' + x; else lines.push(x); }
+    let px = 116; g.font = `800 ${px}px system-ui,sans-serif`;
+    px = Math.min(px * 150 / Math.max(150, ...lines.map(l => g.measureText(l).width)), 128 / lines.length); g.font = `800 ${px}px system-ui,sans-serif`;
+    lines.forEach((l, i) => { const y = 90 + (i - (lines.length - 1) / 2) * px * 1.05; g.strokeStyle = '#120a10'; g.lineWidth = px * .12; if (/[\p{L}\p{N}]/u.test(l)) g.strokeText(l, 80, y); g.fillStyle = shade(it.color, .35); g.fillText(l, 80, y); });
+  } else ART[it.shape][1](g, it.color);
+  loop(); finish();
+}
+
+// ---------- WebGL ----------
+const gl = view.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+if (!gl) say('Trình duyệt này không vẽ được 3D (WebGL2). Bạn vẫn đọc và treo thư được từ các nút bên dưới.', 1e9, 'bad');
+// Màn mở đầu (giây): sao băng rơi tới LAND, vệt sáng xoắn quanh cây lên tới CLIMB, rồi STAR bùng sáng ở ngọn
+const LAND = .9, CLIMB = 4.5, STAR = 4.75, END = 6.6;
+const front = T => { if (T < LAND) return (T / LAND) ** 1.7 - 1; const x = clamp((T - LAND) / (CLIMB - LAND)); return x + .6 * (x * x * (3 - 2 * x) - x) + Math.max(0, T - CLIMB) / (CLIMB - LAND); };
+const spring = (x, k = 5, w = 8) => x <= 0 ? 0 : 1 - Math.exp(-k * x) * Math.cos(w * x);
+const bandY = k => BASE + .16 + (1 - (1 - clamp(k)) ** 1.35) * (TOP - BASE - .42);
+const CABIN = '3.37', MOON = '3.5'; // hướng của nhà gỗ và mặt trăng (radian), lệch sang phải so với góc nhìn lúc mở trang
+const CAM = `uniform vec3 eye,R,U,F; uniform vec2 lens; uniform float t,g,T,K;
+vec4 P(vec3 p,float lift){ vec3 v=p-eye; float z=dot(v,F); return vec4(dot(v,R)*lens.x,dot(v,U)*lens.y,(1.01-.301/(z-lift))*z,z); } // lift: coi như ở gần hơn bấy nhiêu khi xét che khuất
+// gió là tổng nhiều nhịp lệch nhau nên không lặp lại
+float wind(float c){ return .5*sin(c*.47+1.9)+.45*sin(c*.83+4.1)+.35*sin(c*1.39+.7)+.22*sin(c*2.3+5.2); }
+vec3 blow(vec3 p){ float k=p.y*p.y*.006; return p+vec3(wind(t)*k,0.,wind(t+31.)*k); }
+`;
+const NOISE = `
+float h3(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
+float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*f*(f*(f*6.-15.)+10.); vec2 e=vec2(0,1);
+  return mix(mix(mix(h3(i),h3(i+e.yxx),f.x),mix(h3(i+e.xyx),h3(i+e.yyx),f.x),f.y),mix(mix(h3(i+e.xxy),h3(i+e.yxy),f.x),mix(h3(i+e.xyy),h3(i+1.),f.x),f.y),f.z); }
+`;
+// Viền kem phát sáng: rộng chừng một chữ dù món đó ở gần hay xa. e chạy từ 0 ở giữa tới 1 ở mép
+const RIM = `uniform float cw; const vec3 CREAM=vec3(1.,.95,.87);
+float rimOf(float e){ float w=fwidth(e); return (1.-smoothstep(cw*.5,cw*1.15,(1.-e)/max(w,1e-5)))*(1.-smoothstep(.3,.8,w*cw)); }
+`;
+function program(vs, fs) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, '#version 300 es\nprecision highp float;\n' + src); gl.compileShader(s); gl.attachShader(p, s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw Error(gl.getShaderInfoLog(s));
+  }
+  gl.linkProgram(p); const u = {};
+  for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); }
+  return { p, u };
+}
+function attach(v, prog, data, sizes, inst) {
+  const stride = sizes.reduce((s, [, n]) => s + n, 0); gl.bindVertexArray(v);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+  let at = 0; for (const [name, n] of sizes) { const l = gl.getAttribLocation(prog.p, name); if (l >= 0) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, stride * 4, at * 4); if (inst) gl.vertexAttribDivisor(l, 1); } at += n; }
+  gl.bindVertexArray(null); return data.length / stride;
+}
+const vao = (prog, data, sizes) => { const v = gl.createVertexArray(); return { v, n: attach(v, prog, data, sizes) }; };
+
+// Hình dáng cây: bán kính tán lá theo độ cao
+const BASE = .3, TOP = 2.72;
+const radius = y => { const k = (y - BASE) / (TOP - BASE); return k < 0 || k > 1 ? 0 : 1.06 * (1 - k) ** .88 + .03; };
+let G;
+function buildScene() {
+  // Cành: mỗi cành là một cánh mép răng cưa, khép quanh thân lúc còn là búp rồi xoè dần từ dưới lên
+  const bough = program(CAM + `in vec2 se; in vec4 one,two; out float S,E; out vec3 W; flat out float id;
+    void main(){ float s=se.x, e=se.y, L=one.z, up=two.y; id=two.x;
+      float x=max(0.,K-up-.015-.05*(1.-up))/.2, o=1.-exp(-4.2*x)*cos(6.5*x); L*=clamp(o,0.,1.08);
+      float tooth=fract(s*6.), w=one.w*mix(.3,1.,o)*1.9*pow(s+.015,.55)*pow(1.-s,.6)*(.74+.38*tooth);
+      float r=L*s, y=L*(.12*s-two.z*s*s+.26*s*s*s*s)-abs(e)*w*.38, f=(1.-o)*1.45+.022*wind(t*1.7+id*9.);
+      vec2 v=vec2(r*cos(f)-y*sin(f),r*sin(f)+y*cos(f)); float a=one.x+.02*s*wind(t*1.3+id*5.), c=cos(a), n=sin(a);
+      float kk=clamp(K,0.,1.), root=min(one.y,(.66+(1.-pow(1.-kk,1.35))*2.)*min(1.,kk/.14)); root=max(.04,root-.5*(1.-min(o,1.))); // cành không mọc cao hơn thân đang vươn lên
+      W=blow(vec3(c*v.x-n*e*w,max(root+v.y,.02*o),n*v.x+c*e*w)); S=s; E=e; gl_Position=P(W,0.); }`,
+    NOISE + RIM + `uniform vec3 R,U,F; uniform float t,g; in float S,E; in vec3 W; flat in float id; out vec4 o;
+    vec3 ramp(float v){ v=clamp(v,0.,1.)*4.; vec3 a=vec3(.014,.026,.022),b=vec3(.05,.125,.08),c=vec3(.13,.30,.17),d=vec3(.33,.52,.27),e=vec3(.72,.78,.52);
+      return v<1.?mix(a,b,v):v<2.?mix(b,c,v-1.):v<3.?mix(c,d,v-2.):mix(d,e,v-3.); }
+    void main(){ float a=abs(E); vec3 n=normalize(cross(dFdx(W),dFdy(W))+1e-9); float l=dot(n,normalize(-F-.6*R+.75*U))*.5+.5;
+      float spots=n3(vec3(S*6.,E*2.6,id*17.)), q=S*24.-a*7., k=floor(q), needle=smoothstep(.42,.12,abs(fract(q)-.5))*n3(vec3(k*1.7,sign(E)*3.,id*29.));
+      float v=.02+.72*l*l+.5*(spots-.5)+.3*(needle-.25); v*=mix(.3,1.,smoothstep(.28,.72,S)); vec3 c=ramp(v);
+      c*=mix(vec3(1.),vec3(1.22,1.,.72),n3(vec3(id*41.,S*2.,3.))*.7);
+      c+=vec3(1.,.90,.55)*smoothstep(.40,.10,S)*.75;                                   // lõi cây hắt sáng như họng hoa
+      float mid=(1.-smoothstep(.3,1.,a/max(fwidth(E),1e-5)/cw))*smoothstep(1.,.55,S); c=mix(c,vec3(.80,.82,.58),mid*.5);
+      float bead=.45+.55*smoothstep(.25,.5,n3(vec3(S*30.,sign(E)*7.,id*13.)));
+      c=mix(c,CREAM*(.42+.72*l),rimOf(a)*bead*mix(.25,1.,smoothstep(.45,.8,S))); o=vec4(c,.5); }`);
+  const mesh = program(CAM + `uniform vec4 at; uniform vec2 turn; in vec3 pos,nor,col; in vec2 rim; out vec3 c,N,W; out vec2 e;
+    void main(){ float s=sin(turn.x),k=cos(turn.x); mat3 m=mat3(k,0,-s,0,1,0,s,0,k); N=m*nor; c=col; e=rim; vec3 q=pos; q.y*=turn.y; W=pos; vec3 w=m*q*at.w; gl_Position=P(blow(at.xyz+vec3(0,w.y,0))+vec3(w.x,0,w.z),0.); }`,
+    NOISE + RIM + `uniform vec3 R,U,F; uniform float show; in vec3 c,N,W; in vec2 e; out vec4 o;
+    void main(){ if(e.y>9.&&e.y-10.>show) discard; vec3 n=normalize(N); if(dot(n,F)>0.) n=-n; float l=dot(n,normalize(-F-.5*R+.7*U))*.5+.5, v=n3(W*9.), s=n3(vec3(W.x*40.,W.y*7.,W.z*40.));
+      vec3 q=c*(.12+1.05*l*l)*(.62+.5*v+.3*s); float r=max(rimOf(abs(e.x)),e.y>9.?0.:rimOf(abs(e.y))); q=mix(q,CREAM*(.55+.55*l),r*(.6+.4*step(.35,s))); o=vec4(q,.5); }`);
+  const dots = program(CAM + `uniform float px; in vec3 pos,col,spk; out vec3 c; flat out float plus;
+    float front(float T){ if(T<${LAND}) return pow(max(T,0.)/${LAND},1.7)-1.; float x=clamp((T-${LAND})/${(CLIMB - LAND).toFixed(2)},0.,1.); return x+.6*(x*x*(3.-2.*x)-x); }
+    vec3 path(float k){ float q=clamp(k,0.,1.), a=q*28.903+.6, y=.46+(1.-pow(1.-q,1.35))*2., r=(1.06*pow(1.-clamp((y-.3)/2.42,0.,1.),.88)+.03)*1.02+.16;
+      vec3 p=vec3(cos(a)*r,y-.03*cos(a*6.),sin(a)*r); if(k<0.) p+=(R*-2.3+U*2.9)*-k; return p; }
+    void main(){ vec3 p=pos; float k=1., z=1., kind=spk.z, lift=0.; plus=1.; const vec3 tip=vec3(0.,2.89,0.);
+      if(kind<.5){ plus=0.; lift=.1; p=blow(p); float q=1.-pow(clamp(1.-(pos.y-.46)*.5,0.,1.),.7407), on=smoothstep(q,q+.02,K), all=smoothstep(${STAR},${STAR}+.15,T), flash=all*exp(-(T-${STAR})*2.4);
+        k=on*(.72+.35*sin(t*1.7+spk.y))*mix(.55,1.,all); z=1.+flash*1.1+on*.9*exp(-max(K-q,0.)*16.); }
+      else if(kind<1.5){ float s=.7+1.5*fract(spk.y*3.7); p.y=mod(pos.y-t*.035*s,3.7)-.1; p.x+=.03*sin(t*.5+spk.y); k=pow(max(0.,sin(t*s+spk.y)),6.)*smoothstep(-.1,.2,p.y)*smoothstep(3.6,3.2,p.y); z=.55+.6*k; }
+      else if(kind<2.5){ float age=T-pos.x, x=age/(.6+1.1*pos.y); plus=step(.55,pos.z); lift=.1; vec3 d=vec3(sin(spk.y),cos(spk.y*1.7),cos(spk.y)); p=path(front(pos.x))+d*(.05+.15*age)-vec3(0.,.20*age*age,0.); k=age<0.||x>1.?0.:pow(1.-x,1.4)*(.65+.35*sin(age*22.+spk.y)); }
+      else if(kind<3.5){ float age=T-${STAR}, x=age/(1.1+.9*fract(spk.y*5.3)); lift=.2; p=tip+pos*(1.-exp(-2.6*age))-vec3(0.,.28*age*age,0.); k=age<0.||x>1.?0.:pow(1.-x,1.3)*(.7+.3*sin(age*19.+spk.y)); }
+      else if(kind<4.5){ plus=pos.x; lift=.25; float up=clamp((T-${CLIMB})/${(STAR - CLIMB).toFixed(2)},0.,1.); p=mix(path(front(T)),tip,up); p.y+=.22*sin(3.1416*up); k=1.-smoothstep(${STAR},${STAR}+.35,T); z=(1.+.18*sin(T*31.))*(1.+1.4*smoothstep(${STAR}-.08,${STAR}+.05,T)); }
+      else { plus=0.; p.y=mod(pos.y-t*spk.y,3.9)-.05; p.xz+=.09*vec2(sin(t*.7+pos.x*9.),cos(t*.6+pos.z*9.)); k=.8*smoothstep(-.05,.12,p.y)*smoothstep(3.85,3.4,p.y); }
+      if(k<.03) k=0.; gl_Position=P(p,lift); gl_PointSize=k<=0.?0.:max(1.,spk.x*z*px/gl_Position.w); c=col*k; }`,
+    `in vec3 c; flat in float plus; out vec4 o; void main(){ vec2 q=abs(gl_PointCoord-.5)*2.; float r=length(q);
+      float a=plus>.5?max(smoothstep(.24,.12,q.x)*smoothstep(1.,.55,q.y),smoothstep(.26,.14,q.y)*smoothstep(.8,.5,q.x)):smoothstep(1.,.3,r); if(a<.02) discard; o=vec4(c*a,a*.5*min(1.,max(c.r,c.g)*2.)); }`);
+  const sprite = program(CAM + `uniform vec3 at; uniform vec3 how; out vec2 q; void main(){ q=vec2(gl_VertexID&1,gl_VertexID>>1); vec2 c=q*2.-1.; c.y-=1.; float s=sin(how.y),k=cos(how.y); c=mat2(k,s,-s,k)*c; c.y+=.55;
+      gl_Position=P(blow(at)+(R*c.x+U*c.y)*how.x,.16+how.x*.5); q.y=1.-q.y; }`,
+    `in vec2 q; uniform vec3 how; uniform sampler2D tex; uniform float hard; out vec4 o; void main(){ vec4 c=texture(tex,q,-hard); if(c.a<mix(.08,.5,hard)) discard; vec3 x=c.rgb/c.a; x=x*vec3(1.,.97,.93); o=vec4(x*(1.02+how.z*.4),max(c.a,hard)); }`);
+  const QUAD = `out vec2 uv; void main(){ uv=vec2(gl_VertexID<<1&2,gl_VertexID&2); gl_Position=vec4(uv*2.-1.,0,1); }`;
+  const cell = program(QUAD, `in vec2 uv; uniform sampler2D a; uniform float lod; out vec4 o; void main(){ vec4 s=textureLod(a,uv,lod); o=vec4(s.rgb,min(1.,s.a*2.)); }`);
+  // Đêm tuyết: dò tia từ mắt nhìn ra các vòng cảnh quanh cây (núi, rừng, đồi, nhà gỗ), vòng gần trôi nhanh hơn vòng xa khi xoay
+  const sky = program(QUAD, NOISE + `in vec2 uv; uniform vec3 eye,R,U,F; uniform vec2 lens; uniform float t,T,K; out vec4 o; const float PI=3.14159265;
+    vec3 d; float px;
+    vec3 ring(float r){ float a=dot(d.xz,d.xz), b=dot(eye.xz,d.xz), q=b*b-a*(dot(eye.xz,eye.xz)-r*r); if(q<0.) return vec3(0.,1e3,1.); float k=(sqrt(q)-b)/a; vec3 p=eye+d*k; return vec3(atan(p.x,p.z),p.y,k); }
+    float wave(float a,float f,float id){ return n3(vec3(sin(a)*f+20.,cos(a)*f+20.,id)); }
+    float near(float a,float b){ return abs(mod(a-b+PI,2.*PI)-PI); }
+    float cover(float x,float k){ return smoothstep(-.7,.7,x/(px*k)); }
+    // một vòng cây thông: n ô quanh vòng, mỗi ô nhiều nhất một cây; trả về độ phủ và độ sáng
+    vec2 firs(vec3 p,float r,float n,float lo,float hi,float y0,float dens,float id){ vec2 got=vec2(0.); float w=2.*PI*r/n, u=(p.x/(2.*PI)+.5)*n, c=floor(u);
+      for(float j=-2.;j<=2.;j++){ float i=mod(c+j,n), a=h3(vec3(i,id,1.7)), b=h3(vec3(i,id,5.3)), e=h3(vec3(i,id,9.1)), at=(i+.5)/n*2.*PI-PI; if(a>dens*(.35+1.3*wave(at,2.2,id))||near(at,${CABIN})<1.7/r+.05) continue;
+        float H=mix(lo,hi,b), x=(u-c-j-.2-.6*e)*w, k=(p.y-y0)/H; if(k<0.||k>1.) continue;
+        float z=k*(7.+3.*e), f=fract(z), m=floor(z), W=H*.235*(1.02-k)*(1.18-.62*f)*(.86+.28*h3(vec3(i,m,sign(x)+id))), q=cover(W-abs(x)-.03*H*n3(vec3(x*9./H*4.,p.y*22./H*2.,id)),p.z); if(k<.05) q=cover(H*.018-abs(x),p.z);
+        float l=.25+.4*smoothstep(-.6,1.,x/W)*n3(vec3(x*14./H*2.,p.y*8./H*2.,i))+.75*smoothstep(.5,.05,f)*smoothstep(.25,.9,abs(x)/W)*step(.4,h3(vec3(i,m,3.)));
+        got=mix(got,vec2(1.,l),q); }
+      return got; }
+    vec3 snow(float a,float below,float id){ return mix(vec3(.17,.25,.42),vec3(.47,.58,.78),exp(-below*1.5)*(.55+.6*wave(a,5.,id+4.)))*(.92+.16*n3(vec3(a*30.,below*6.,id))); }
+    void hill(inout vec3 c,float r,float lo,float amp,float f,float id,float haze){ vec3 p=ring(r); float h=lo+amp*wave(p.x,f,id); c=mix(c,mix(snow(p.x,max(0.,h-p.y),id),vec3(.20,.30,.49),haze),cover(h-p.y,p.z)); }
+    void wood(inout vec3 c,float r,float n,float lo,float hi,float y0,float dens,float id,vec3 dark,vec3 light){ vec3 p=ring(r); vec2 f=firs(p,r,n,lo,hi,y0,dens,id); c=mix(c,mix(dark,light,f.y),f.x); }
+    void cabin(inout vec3 c){ vec3 p=ring(13.); float k=p.z, y0=.32+.85*wave(${CABIN},2.6,31.)-.06; vec2 q=vec2(-(mod(p.x-${CABIN}+PI,2.*PI)-PI)*13.,p.y-y0); if(abs(q.x)>4.||q.y>6.) return;
+      c+=vec3(1.,.55,.2)*.34*exp(-dot(q-vec2(0.,.4),q-vec2(0.,.4))*.55);
+      float puff=n3(vec3(q.x*2.4-.5*q.y,q.y*1.3-t*.45,3.))*smoothstep(1.7,2.1,q.y)*smoothstep(4.6,2.4,q.y)*smoothstep(.26+.16*(q.y-1.7),.0,abs(q.x-.62-.22*(q.y-1.8)-.1*sin(q.y*2.-t*.6))); c=mix(c,vec3(.42,.5,.66),puff*.75);
+      c=mix(c,vec3(.22,.13,.12),cover(min(.13-abs(q.x-.6),min(1.72-q.y,q.y-1.)),k)); c=mix(c,vec3(.80,.87,.97),cover(min(.17-abs(q.x-.6),.06-abs(q.y-1.74)),k));
+      float wall=min(1.05-abs(q.x),min(q.y+.1,1.72-abs(q.x)*.8-q.y));
+      vec3 log=mix(vec3(.26,.13,.07),vec3(.50,.27,.13),smoothstep(.1,.5,abs(fract(q.y*6.)-.5)))*(.8+.4*n3(vec3(q*vec2(3.,20.),1.))); c=mix(c,log,cover(wall,k));
+      float roof=abs(q.y-(1.80-abs(q.x)*.8)); c=mix(c,vec3(.80,.87,.97),cover(min(.13-roof,1.32-abs(q.x)),k)); c=mix(c,vec3(.36,.45,.62),cover(min(.035-abs(q.y-(1.665-abs(q.x)*.8)),1.3-abs(q.x)),k));
+      float fire=.93+.07*sin(t*7.+3.*sin(t*2.3)); vec2 w=vec2(abs(q.x)-.62,q.y-.52), a=vec2(q.x,q.y-1.18); float win=max(min(.2-abs(w.x),.2-abs(w.y)),min(.13-abs(a.x),.13-abs(a.y)));
+      c=mix(c,vec3(1.,.76,.34)*fire,cover(win,k)); c=mix(c,vec3(.30,.16,.08),cover(min(win,.022-min(abs(w.x),abs(w.y))),k)*step(q.y,.9)); c=mix(c,vec3(.17,.09,.06),cover(min(.19-abs(q.x),min(q.y+.1,.72-q.y)),k)); }
+    void stars(inout vec3 c,float n,float id,float size){ vec2 q=vec2(atan(d.x,d.z)/(2.*PI)*n,asin(d.y)*n/(2.*PI)), i=floor(q); i.x=mod(i.x,n); float a=h3(vec3(i,id)), b=h3(vec3(i,id+3.)), e=h3(vec3(i,id+7.)); if(a<.62) return;
+      vec2 v=(fract(q)-.2-.6*vec2(b,e))*2.*PI/n; float r=max(size*(.6+.8*e),px*.75), l=length(v), k=smoothstep(r,r*.25,l), tw=.62+.38*sin(t*(.7+2.*b)+e*40.);
+      if(a>.955) k=max(k,exp(-l*170.)*smoothstep(max(.0012,px*.7),0.,min(abs(v.x),abs(v.y)))*1.4); c+=mix(vec3(.75,.85,1.),vec3(1.,.93,.78),b)*k*tw*(.35+.75*e)*smoothstep(-.02,.12,d.y); }
+    void main(){ vec2 s=uv*2.-1.; d=normalize(F+R*s.x/lens.x+U*s.y/lens.y); px=length(dFdy(d)); vec3 c;
+      float k=d.y<0.?-eye.y/d.y:1e6; vec2 q=eye.xz+d.xz*k; float r=length(q);
+      if(k>1e5||r>8.5){
+        c=mix(vec3(.20,.30,.50),vec3(.045,.08,.19),smoothstep(-.02,.22,d.y)); c=mix(c,vec3(.018,.03,.085),smoothstep(.15,.55,d.y)); c*=.9+.2*n3(d*4.+vec3(0.,0.,t*.01));
+        stars(c,130.,2.,.0016); stars(c,64.,5.,.0024);
+        vec3 M=normalize(vec3(sin(${MOON})*.97,.235,cos(${MOON})*.97)), X=normalize(cross(M,vec3(0.,1.,0.))), Y=cross(X,M); vec2 m=vec2(dot(d,X),dot(d,Y)); if(dot(d,M)>0.){ float l=length(m), z=smoothstep(px,-px,l-.042)*smoothstep(-px,px,length(m-vec2(.021,.018))-.037);
+          c+=vec3(.62,.68,.72)*(.26*exp(-l*24.)+.10*exp(-l*6.)); c=mix(c,vec3(.07,.12,.25),smoothstep(px,-px,l-.042)); c=mix(c,vec3(1.,.93,.70)*(.86+.18*n3(vec3(m*90.,1.))),z); }
+        vec3 p=ring(70.); float h=2.5+7.*(1.-abs(2.*wave(p.x,3.4,40.)-1.))+2.6*(1.-abs(2.*wave(p.x,11.,44.)-1.)); c=mix(c,mix(vec3(.17,.26,.44),vec3(.115,.185,.34),smoothstep(0.,h,p.y)),cover(h-p.y,p.z));
+        wood(c,30.,76.,3.6,6.2,.4,.95,11.,vec3(.075,.125,.24),vec3(.17,.25,.41)); hill(c,23.,.7,1.3,3.,21.,.45);
+        wood(c,18.,46.,3.2,5.4,.5,.62,12.,vec3(.045,.085,.17),vec3(.19,.29,.46)); hill(c,13.,.32,.85,2.6,31.,.12); cabin(c);
+        wood(c,11.,24.,4.6,7.4,.0,.85,13.,vec3(.018,.04,.088),vec3(.16,.26,.42)); hill(c,8.5,.02,.42,2.2,35.,0.);
+      } else {
+        float a=atan(q.x,q.y), w=n3(vec3(q*.55,2.)), f=n3(vec3(q*2.3+w*2.,5.)), lit=smoothstep(.05,.9,K)*(.8+.2*smoothstep(${STAR},${STAR}+.3,T));
+        c=mix(snow(a,2.6-1.6*w,35.),vec3(.20,.29,.48),smoothstep(8.5,5.,r))*(.82+.3*w+.16*f);
+        c+=vec3(.80,.62,.40)*(.60*exp(-r*r*.5)+.14*exp(-r*.75))*lit*(.85+.3*f)/mix(.62,1.,smoothstep(0.,.34,uv.y)); c*=1.-.28*exp(-r*r*2.);
+        c+=vec3(1.,.9,.7)*exp(-pow((r-(T-.9)*2.4)/.16,2.))*step(.9,T)*exp(-(T-.9)*1.7)*.9;
+        vec2 z=q*26.; float g=h3(vec3(floor(z),8.)); c+=vec3(.8,.9,1.)*step(.975,g)*smoothstep(.45,.1,length(fract(z)-.5))*pow(.5+.5*sin(t*1.3+g*900.),6.)*.5*smoothstep(7.,3.,r); }
+      c*=mix(.42,1.,smoothstep(0.,.34,uv.y))*smoothstep(-.1,.7,T); o=vec4(c,1.); }`);
+  const blur = program(QUAD, `in vec2 uv; uniform sampler2D a; uniform vec2 d; out vec4 o; void main(){ vec3 c=vec3(0); float s=0.; for(float i=-9.;i<=9.;i++){ float w=exp(-i*i/28.); c+=texture(a,uv+d*i).rgb*w; s+=w; } o=vec4(c/s,1); }`);
+  const final = program(QUAD, `in vec2 uv; uniform sampler2D a,b,c,e,f; uniform vec2 grid,rep; uniform float t,lod; out vec4 o;
+    float H(vec2 p){ return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5); }
+    void main(){ vec2 cell=floor(uv*grid), mid=(cell+.5)/grid; vec4 sharp=texture(a,uv), p=textureLod(a,vec2(uv.x,mix(uv.y,mid.y,.72)),lod);
+      float ink=texture(c,uv*rep).r, row=pow(sin(3.14159*fract(uv.y*grid.y)),1.2), orn=smoothstep(.62,.95,sharp.a), cov=min(p.a*2.,1.), top=max(p.r,p.g);
+      vec3 near=texture(e,uv).rgb, far=texture(f,uv).rgb;
+      vec3 x=texture(b,vec2(uv.x,mix(uv.y,mid.y,.35))).rgb*(.80+.26*row)*(.86+.24*ink);
+      x+=(near*near*.42+near*.07+far*far*.45+far*.13)*vec3(1.1,.90,.84)*(1.+.12*sin(t*.8));
+      // chỗ sáng hiện rõ hàng chữ, chỗ tối mịn như nhung
+      vec3 q=p.rgb*(1.04+mix(.42,.85,smoothstep(.2,.75,top))*(row-.55))*(.9+.2*ink)*(.98+.035*sin(t*1.7+6.283*H(vec2(cell.x+31.,cell.y))));
+      float glint=pow(.5+.5*sin(t*(2.2+3.*H(cell+3.))+H(cell)*61.),18.)*step(.93,H(floor(cell/vec2(3.,1.))+9.))*smoothstep(.12,.3,top); q+=vec3(1.,.9,.8)*glint*row*.55;
+      float pass=fract((t-5.)/7.5)*2.6-.35; if(t>5.) q*=1.+.6*exp(-pow((uv.x*.5+(1.-uv.y)*.75-pass)/.085,2.));                          // vệt sáng lướt qua
+      q=mix(vec3(dot(q,vec3(.3,.59,.11))),q,1.18);
+      x=x*(1.-cov)+q; vec3 w=sharp.rgb*(.80+.30*row)*(.94+.1*ink); x=mix(x,w,orn); o=vec4(max(x,0.),1); }`);
+
+  // Kiểu pixel: mỗi điểm vẽ là một ô vuông, màu gom về bảng màu cố định, chỗ chuyển màu chấm xen kẽ. Món treo giữ màu riêng, chỉ bớt số bậc
+  const PAL = '05060d 0b1024 141a36 2b1a22 45272b 6b3f3c 9a665c c99a86 e6c3b4 08201a 0f3a26 1c5a30 2f7d36 57a03f 8fc653 cfe07a 5a1020 8f1d33 c8344a ee6a78 ffa9ac 6b4a1c b07a2a e8b244 ffe08a fff3d6 ffffff 5b6a8c a9bcd8 101c3a 1a2c52 27406e 3a578a 7f97bd d3e0f0 4a2413 7a4522 b8a39c dcc09a'.split(' ').map(c => 'vec3(' + hex('#' + c).map(v => v.toFixed(3)) + ')');
+  const pixel = program(QUAD, `in vec2 uv; uniform sampler2D a,b,e,f; uniform float t; out vec4 o; const vec3 PAL[${PAL.length}]=vec3[](${PAL});
+    float B2(vec2 p){ p=floor(p); return fract(p.x*.5+p.y*p.y*.75); }
+    void main(){ vec4 p=texture(a,uv); float cov=min(p.a*2.,1.), orn=step(.72,p.a), d=B2(gl_FragCoord.xy*.5)*.25+B2(gl_FragCoord.xy)-.47;
+      vec3 near=texture(e,uv).rgb, far=texture(f,uv).rgb, x=texture(b,uv).rgb+(near*near*.35+far*far*.45+far*.14)*vec3(1.1,.9,.84);
+      float pass=fract((t-5.)/7.5)*2.6-.35; vec3 q=p.rgb*(t>5.?1.+.5*exp(-pow((uv.x*.5+(1.-uv.y)*.75-pass)/.085,2.)):1.);
+      x=clamp(x*(1.-cov)+mix(q*1.12,p.rgb,orn),0.,1.); if(orn>.5){ o=vec4(floor(x*7.+.5+d*.35)/7.,1); return; }
+      x+=d*(.022+.075*smoothstep(.08,.4,max(x.r,x.g))); vec3 best=PAL[0]; float m=9.; for(int i=0;i<${PAL.length};i++){ vec3 v=(x-PAL[i])*vec3(.9,1.15,.8); float k=dot(v,v); if(k<m){ m=k; best=PAL[i]; } } o=vec4(best,1); }`);
+
+  // Cành xếp theo tầng, tầng trên phủ lên gốc tầng dưới
+  const inst = [], TIERS = 14;
+  const when = (a, y) => { let best = 0; for (let j = -4; j < 9; j++) { const k = (a - .6 + TAU * j) / (TAU * 4.6); if (k >= 0 && k <= 1 && Math.abs(bandY(k) - y) < Math.abs(bandY(best) - y)) best = k; } return best; }; // lúc vệt sáng lướt qua cành này
+  for (let i = 0; i < TIERS; i++) {
+    const k = i / (TIERS - 1), y = BASE + .27 + k ** .95 * (TOP - BASE - .37), L = radius(y - .16) * 1.02 + .03, n = Math.round(12 - 5 * k);
+    for (let j = 0; j < n; j++) inst.push((j + (i % 2) * .5 + (rnd() - .5) * .28) / n * TAU + i * .7, y + (rnd() - .5) * .05, L * (.88 + .22 * rnd()), Math.min(.30, 2.5 * L / n) * (.85 + .3 * rnd()), rnd(), when((j + (i % 2) * .5) / n * TAU + i * .7, y - .05), .42 + .14 * rnd() + .2 * Math.min(1, k * 4), 0);
+  }
+  const grid = [], NS = 35, NE = 4; for (let i = 0; i < NS; i++) for (let j = 0; j < NE; j++) { const p = (a, b) => [(i + a) / NS, (j + b) / NE * 2 - 1]; grid.push(...p(0, 0), ...p(1, 0), ...p(0, 1), ...p(0, 1), ...p(1, 0), ...p(1, 1)); }
+  const leaf = vao(bough, grid, [['se', 2]]); attach(leaf.v, bough, inst, [['one', 4], ['two', 4]], true); leaf.count = inst.length / 8;
+
+  const tri = (out, a, b, c, col, ra, rb, rc) => { const u = b.map((v, i) => v - a[i]), v = c.map((x, i) => x - a[i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1; [[a, ra], [b, rb], [c, rc]].forEach(([p, r]) => out.push(...p, ...n.map(x => x / l), ...col, ...(r || [0, 0]))); };
+  // Ngôi sao: năm cánh gập nổi
+  const star = [], sp = starPts(0, 0, .23, .095).map(([x, y]) => [x, -y, 0]), gold = [1.15, .92, .52];
+  sp.forEach((p, i) => { const q = sp[(i + 1) % 10]; tri(star, [0, 0, .08], q, p, gold, [0, 0], [1, 0], [1, 0]); tri(star, [0, 0, -.08], p, q, gold, [0, 0], [1, 0], [1, 0]); });
+  // Thân cây loe gốc, sáng màu kem xanh như cuống hoa
+  const stem = [], lathe = (out, r, col, y0, y1, ny) => { for (let i = 0; i < 20; i++) for (let j = 0; j < ny; j++) { const v = (a, b) => { const y = y0 + (y1 - y0) * b / ny, q = r(y); return [Math.cos(a / 20 * TAU) * q, y, Math.sin(a / 20 * TAU) * q]; }; tri(out, v(i, j), v(i, j + 1), v(i + 1, j), col(j / ny)); tri(out, v(i + 1, j), v(i, j + 1), v(i + 1, j + 1), col(j / ny)); } };
+  lathe(stem, y => .02 + .062 * Math.max(0, 1 - y / 2.7) + .09 * Math.exp(-y * 9), k => mix3([1.05, .98, .52], [.62, .70, .36], k), 0, TOP + .02, 18);
+  const core = []; lathe(core, y => radius(y) * .27, () => [.62, .60, .27], BASE + .12, TOP - .55, 12);
+  // Dải ruy băng hồng quấn quanh tán
+  const band = [], NB = 420, turnAt = i => { const k = i / NB, y = BASE + .16 + (1 - (1 - k) ** 1.35) * (TOP - BASE - .42), a = k * TAU * 4.6 + .6, r = radius(y) * 1.02 + .10 + .02 * Math.sin(a * 6); return [a, y - .03 * Math.cos(a * 6), r, .062 * (1 - .4 * k)]; };
+  for (let i = 0; i < NB; i++) { const p = (j, s) => { const [a, y, r, w] = turnAt(j); return [Math.cos(a) * (r + s * .012), y + s * w, Math.sin(a) * (r + s * .012)]; }, k = 10 + i / NB, col = mix3([.80, .27, .32], [.93, .45, .47], .5 + .5 * Math.sin(i * .35));
+    tri(band, p(i, -1), p(i + 1, -1), p(i, 1), col, [-1, k], [-1, k], [1, k]); tri(band, p(i, 1), p(i + 1, -1), p(i + 1, 1), col, [1, k], [-1, k], [1, k]); }
+  // Hộp quà
+  const gifts = [], box = (x, y, z, w, h, d, r, col, edge) => { const c = Math.cos(r), s = Math.sin(r), v = (i, j, k) => { const X = i * w / 2, Z = k * d / 2; return [x + X * c + Z * s, y + j * h, z - X * s + Z * c]; }, R = edge ? [[-1, -1], [1, -1], [1, 1], [-1, 1]] : [];
+    for (const f of [[[-1, 0, 1], [1, 0, 1], [1, 1, 1], [-1, 1, 1]], [[1, 0, -1], [-1, 0, -1], [-1, 1, -1], [1, 1, -1]], [[1, 0, 1], [1, 0, -1], [1, 1, -1], [1, 1, 1]], [[-1, 0, -1], [-1, 0, 1], [-1, 1, 1], [-1, 1, -1]], [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]]]) { const q = f.map(p => v(...p)); tri(gifts, q[0], q[1], q[2], col, R[0], R[1], R[2]); tri(gifts, q[0], q[2], q[3], col, R[0], R[2], R[3]); } };
+  [[.3, '#b8454f', '#efe3c8'], [1.35, '#d9a49c', '#b8454f'], [2.3, '#5d7a4c', '#efe3c8'], [3.4, '#c76a78', '#efe9de'], [4.35, '#8c9a56', '#e08a90'], [5.35, '#a83f4a', '#e9d59a']].forEach(([a, c, b], i) => {
+    const s = .25 + .05 * (i * 7 % 3), h = s * (.65 + .2 * (i % 3)), d = 1.08 + .16 * (i % 2), x = Math.cos(a) * d, z = Math.sin(a) * d, r = a * 1.7; c = hex(c); b = hex(b);
+    box(x, 0, z, s, h, s, r, c, true); box(x, 0, z, s * .2, h * 1.02, s * 1.03, r, b); box(x, 0, z, s * 1.03, h * 1.02, s * .2, r, b); box(x, h, z, s * .42, s * .16, s * .12, r + .7, b); box(x, h, z, s * .42, s * .16, s * .12, r - .7, b); });
+  // Đèn dọc ruy băng và sao dấu cộng trôi chậm quanh cây
+  const pts = []; for (let i = 6; i < NB; i += 6) { const [a, y, r, w] = turnAt(i), c = i % 18 ? [1, .93, .74] : [1, .62, .62]; pts.push(Math.cos(a) * (r + .03), y - w * 1.25, Math.sin(a) * (r + .03), ...c, .09, rnd() * 40, 0); }
+  for (let i = 0; i < 150; i++) { const a = rnd() * TAU, r = 2.3 * Math.sqrt(.12 + .88 * rnd()); pts.push(Math.cos(a) * r, rnd() * 3.7, Math.sin(a) * r, 1, .965, .95, .07 + .035 * rnd(), rnd() * 40, 1); }
+  for (let i = 0; i < 900; i++) pts.push(STAR * (i + rnd()) / 900, rnd(), rnd(), ...(i % 4 ? [1, .9, .62] : [1, .66, .68]), .05 + .07 * rnd() ** 2, rnd() * 40, 2);
+  for (let i = 0; i < 130; i++) { const y = rnd() * 2 - 1, a = rnd() * TAU, r = Math.sqrt(1 - y * y), v = .35 + .95 * rnd(); pts.push(Math.cos(a) * r * v, y * v, Math.sin(a) * r * v, ...(i % 3 ? [1, .92, .66] : [1, 1, 1]), .06 + .05 * rnd(), rnd() * 40, 3); }
+  pts.push(1, 0, 0, 1, .98, .9, .42, 0, 4, 0, 0, 0, 1, .85, .5, .26, 0, 4);
+  for (let i = 0; i < 420; i++) { const a = rnd() * TAU, r = 4.2 * Math.sqrt(rnd()); pts.push(Math.cos(a) * r, rnd() * 3.9, Math.sin(a) * r, .9, .94, 1, .022 + .02 * rnd(), .22 + .22 * rnd(), 5); }
+  const MS = [['pos', 3], ['nor', 3], ['col', 3], ['rim', 2]];
+  G = { bough, mesh, dots, sprite, cell, sky, blur, final, pixel, empty: gl.createVertexArray(), tex: new Map(), leaf,
+    star: vao(mesh, star, MS), stem: vao(mesh, stem, MS), core: vao(mesh, core, MS), band: vao(mesh, band, MS), gifts: vao(mesh, gifts, MS), pts: vao(dots, pts, [['pos', 3], ['col', 3], ['spk', 3]]) };
+}
+
+let quality = 1, pixels = true;
+const newTex = (w, h, min = gl.LINEAR, mag = min) => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, min); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  const wrap = w ? gl.CLAMP_TO_EDGE : gl.REPEAT; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap); if (w) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); return x; };
+const target = (w, h, min) => { const tex = newTex(w, h, min), fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); return { tex, fb, w, h }; };
+function resize() { // mỗi chữ chiếm số điểm ảnh nguyên để không bị vân sọc
+  const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.6e6 / (W * H))) * quality;
+  const real = devicePixelRatio || 1, dot = Math.max(1, Math.round(Math.max(H, W * .8) * real / 288)); // kiểu pixel: một ô bằng `dot` điểm ảnh thật của màn hình
+  const ch = pixels ? 1 : Math.max(5, Math.round(H * dpr / 183)), cw = pixels ? 1 : Math.max(3, Math.round(ch / 1.75)), cols = Math.ceil(pixels ? W * real / dot : W * dpr / cw), rows = Math.ceil(pixels ? H * real / dot : H * dpr / ch), w = cols * cw, h = rows * ch;
+  view.width = w; view.height = h; view.classList.toggle('px', pixels); view.style.width = pixels ? cols * dot / real + 'px' : ''; view.style.height = pixels ? rows * dot / real + 'px' : '';
+  if (G.S) { for (const k of ['S', 'K', 'C', 'A', 'B', 'D', 'E']) { gl.deleteTexture(G[k].tex); gl.deleteFramebuffer(G[k].fb); } gl.deleteTexture(G.ink); gl.deleteRenderbuffer(G.rc); gl.deleteRenderbuffer(G.rd); gl.deleteFramebuffer(G.ms); }
+  G.S = target(w, h, gl.LINEAR_MIPMAP_LINEAR); G.K = target(cols * (pixels ? 2 : 4), rows * (pixels ? 2 : 4)); G.C = target(cols, rows); for (const k of ['A', 'B', 'D', 'E']) G[k] = target(cols, rows);
+  G.ms = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, G.ms); const n = pixels ? 0 : Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
+  for (const [k, f, at] of [['rc', gl.RGBA8, gl.COLOR_ATTACHMENT0], ['rd', gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]]) { G[k] = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, G[k]); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, f, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, G[k]); }
+  const chars = [...WORDS], L = chars.length, ink = document.createElement('canvas'); ink.width = L * cw; ink.height = L * ch; const x = ink.getContext('2d');
+  x.fillStyle = '#000'; x.fillRect(0, 0, ink.width, ink.height); x.fillStyle = '#fff'; x.font = `bold ${ch * .98}px Menlo,Consolas,monospace`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (let r = 0; r < L; r++) for (let c = 0; c < L; c++) x.fillText(chars[(c + r * 4) % L], (c + .5) * cw, (r + .5) * ch, cw * 1.05);
+  G.ink = newTex(); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ink); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  Object.assign(G, { cols, rows, ch, cw, rep: [cols / L, rows / L] });
+}
+
+// ---------- Góc nhìn ----------
+const cam = { yaw: .5, pitch: .06, zoom: 1, vy: 0, vp: 0, goal: null };
+let E, basis, lens, aspect;
+function look() {
+  aspect = innerWidth / innerHeight; const d = Math.max(5.1, 3.3 / aspect) * cam.zoom, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), aimY = 1.27;
+  E = [sy * cp * d, aimY + sp * d, cy * cp * d]; basis = { R: [cy, 0, -sy], F: [-sy * cp, -sp, -cy * cp], U: [-sy * sp, cp, -cy * sp] }; lens = [2.2 / aspect, 2.2];
+}
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const project = p => { const v = p.map((x, i) => x - E[i]), z = dot(v, basis.F); return { x: (dot(v, basis.R) * lens[0] / z + 1) / 2 * innerWidth, y: (1 - dot(v, basis.U) * lens[1] / z) / 2 * innerHeight, z }; };
+const ray = (x, y) => { const a = (x / innerWidth * 2 - 1) / lens[0], b = (1 - y / innerHeight * 2) / lens[1]; return basis.F.map((f, i) => f + basis.R[i] * a + basis.U[i] * b); };
+const along = (d, k) => d.map((v, i) => E[i] + v * k);
+const hitTree = d => { for (let k = .3; k < 24; k += .02) { const p = along(d, k), r = radius(p[1]) * 1.02; if (r && p[0] * p[0] + p[2] * p[2] < r * r) return k; } return Infinity; };
+function spot(x, y) { // chạm trúng tán cây, nền tuyết, hay khoảng không: chỗ nào cũng treo được
+  const d = ray(x, y), k = hitTree(d); if (k < 99) return along(d, k);
+  if (d[1] < 0) { const p = along(d, -(E[1] - .12) / d[1]); if (Math.hypot(p[0], p[2]) < 4) return p; }
+  const f = [basis.F[0], 0, basis.F[2]], p = along(d, -dot(E, f) / dot(d, f)); return p.map((v, i) => clamp(v, i === 1 ? .1 : -4, 4));
+}
+const sizeOf = it => it.size * (it.word ? .19 : .14) * (pixels ? 1.4 : 1); // ô vuông to nên món treo phải to hơn mới rõ hình
+const seen = it => { const s = project(it.p); return hitTree(ray(s.x, s.y)) > s.z - .3; };
+function pick(x, y) {
+  let best = null, near = 1e9;
+  for (const it of items.values()) { const s = project(it.p), r = Math.max(20, sizeOf(it) * lens[1] / s.z * innerHeight / 2); s.y += r * .4; const q = Math.hypot(s.x - x, s.y - y); if (q < r * 1.15 && s.z < near && seen(it)) { near = s.z; best = it; } }
+  return best;
+}
+
+// ---------- Vẽ từng khung hình ----------
+let time = still ? 9 : 0, clock = still ? 9 : 0, last = 0, spinning = !still, slow = 0, ghost = null, held = 0;
+function use(pr) { gl.useProgram(pr.p); const u = pr.u; if (u.eye) { gl.uniform3fv(u.eye, E); gl.uniform3fv(u.R, basis.R); gl.uniform3fv(u.U, basis.U); gl.uniform3fv(u.F, basis.F); gl.uniform2fv(u.lens, lens); } if (u.t) gl.uniform1f(u.t, clock); if (u.g) gl.uniform1f(u.g, grown()); if (u.T) gl.uniform1f(u.T, time); if (u.K) gl.uniform1f(u.K, front(time)); return u; }
+const grown = () => clamp(time / END);
+const giftY = q => q < .5 ? 3.6 * (1 - (q / .5) ** 2) : q < .86 ? 4 * .3 * (q - .5) * (.86 - q) / .1296 : q < 1.06 ? 4 * .07 * (q - .86) * (1.06 - q) / .04 : 0; // rơi rồi nảy hai lần
+const keyOf = it => it.img || (it.word ? 'w' + it.word : it.shape) + it.color;
+function texOf(it) {
+  const key = keyOf(it); let x = G.tex.get(key);
+  if (!x) { x = { ready: false }; G.tex.set(key, x); const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    drawArt(cv, it, () => { x.tex = newTex(1, 1, gl.LINEAR_MIPMAP_LINEAR); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D); x.ready = true; }); }
+  return x.ready ? x.tex : null;
+}
+const quad = (pr, to, texs, set) => { gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.fb : null); gl.viewport(0, 0, to ? to.w : view.width, to ? to.h : view.height); const u = use(pr); texs.forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); const n = u['abcef'[i]]; if (n) gl.uniform1i(n, i); }); gl.activeTexture(gl.TEXTURE0); set(u); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+function render() {
+  look(); const g = grown(), { S } = G, open = left(noelYear()) <= 0; let u;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, G.ms); gl.viewport(0, 0, S.w, S.h); gl.depthMask(true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+  u = use(G.bough); gl.uniform1f(u.cw, G.cw); gl.bindVertexArray(G.leaf.v); gl.drawArraysInstanced(gl.TRIANGLES, 0, G.leaf.n, G.leaf.count);
+  u = use(G.mesh); gl.uniform1f(u.cw, G.cw); gl.uniform1f(u.show, front(time));
+  const solid = (m, y, s, turn, tall = 1) => { if (s <= 0 || tall <= 0) return; gl.uniform4f(u.at, 0, y, 0, s); gl.uniform2f(u.turn, turn, tall); gl.bindVertexArray(m.v); gl.drawArrays(gl.TRIANGLES, 0, m.n); };
+  const K = front(time); if (K > 0) { solid(G.stem, 0, 1, 0, Math.min(1, (bandY(K) + .22) / TOP) * clamp(K / .14)); solid(G.core, 0, 1, 0, clamp((K - .3) / .7)); solid(G.band, 0, 1, 0); }
+  gl.bindVertexArray(G.gifts.v); for (let i = 0, n = G.gifts.n / 6; i < 6; i++) { const q = time - 4.3 - i * 5 % 6 * .2; if (q <= 0) continue; gl.uniform4f(u.at, 0, giftY(q), 0, 1); gl.uniform2f(u.turn, 0, 1 - .3 * Math.exp(-(((q - .53) / .06) ** 2))); gl.drawArrays(gl.TRIANGLES, i * n, n); }
+  solid(G.star, TOP + .17, spring(time - STAR), cam.yaw + Math.sin(clock * .6) * .45 + 7 * Math.exp(-3 * Math.max(0, time - STAR)));
+  gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  u = use(G.dots); gl.uniform1f(u.px, S.h * 1.1); gl.bindVertexArray(G.pts.v); gl.drawArrays(gl.POINTS, 0, G.pts.n);
+  gl.depthMask(true); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); u = use(G.sprite); gl.uniform1i(u.tex, 0); gl.uniform1f(u.hard, pixels ? 1 : 0); gl.bindVertexArray(G.empty);
+  const show = [...items.values()].filter(i => i.id !== moving); if (ghost && pending) show.push({ ...pending, p: ghost, id: 'ghost' });
+  for (const [it] of show.map(i => [i, project(i.p).z]).sort((a, b) => b[1] - a[1])) {
+    const pop = it.id === 'ghost' ? 1 : spring(time - STAR - .15 - (1 - it.p[1] / TOP) * .8), x = pop > 0 && texOf(it); if (!x) continue; const ph = it.p[0] * 9 + it.p[1] * 5;
+    gl.bindTexture(gl.TEXTURE_2D, x); gl.uniform3fv(u.at, it.p); gl.uniform3f(u.how, sizeOf(it) * pop, Math.sin(clock * 1.3 + ph) * .09, it.letter && open ? .5 + .5 * Math.sin(clock * 3 + ph) : 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, G.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, S.fb); gl.blitFramebuffer(0, 0, S.w, S.h, 0, 0, S.w, S.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  gl.bindTexture(gl.TEXTURE_2D, S.tex); gl.generateMipmap(gl.TEXTURE_2D);
+  quad(G.cell, G.C, [S.tex], u => gl.uniform1f(u.lod, Math.log2(G.ch) - .5));
+  quad(G.sky, G.K, [], () => {});
+  const step = (from, to, x, y) => quad(G.blur, to, [from.tex], u => gl.uniform2f(u.d, x / G.cols, y / G.rows));
+  step(G.C, G.A, .7, 0); step(G.A, G.B, 0, .42); step(G.B, G.D, 2.6, 0); step(G.D, G.E, 0, 1.5);
+  quad(pixels ? G.pixel : G.final, null, [S.tex, G.K.tex, G.ink, G.B.tex, G.E.tex], u => { if (pixels) return; gl.uniform2f(u.grid, G.cols, G.rows); gl.uniform2fv(u.rep, G.rep); gl.uniform1f(u.lod, Math.max(0, Math.log2(G.cw) - 1.6)); });
+}
+function tick(ms) {
+  const dt = Math.min(.1, (ms - last) / 1000); last = ms; if (!still) { time += dt; clock += dt; } held += dt;
+  if (cam.goal) { const k = 1 - Math.exp(-dt * 4), d = ((cam.goal[0] - cam.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI; cam.yaw += d * k; cam.pitch += (cam.goal[1] - cam.pitch) * k; if (Math.abs(d) < .01) cam.goal = null; }
+  else if (!ptr.size) { cam.yaw += cam.vy * dt; cam.pitch += cam.vp * dt; const f = Math.exp(-dt * 3); cam.vy *= f; cam.vp *= f; if (spinning && !pending && held > 1.2) cam.yaw += dt * .16; }
+  cam.pitch = clamp(cam.pitch, -.12, 1.25);
+  render();
+  slow = dt > .045 ? slow + 1 : Math.max(0, slow - 1); if (slow > 45 && quality > .5) { quality *= .8; slow = 0; resize(); } // máy yếu thì giảm độ nét thay vì giật
+  requestAnimationFrame(tick);
+}
+
+// ---------- Xoay, thu phóng, chạm ----------
+const ptr = new Map(); let moved = 0, pinch = 0, stamp = 0;
+view.onpointerdown = e => { view.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); if (ptr.size === 1) moved = 0; else moved = 99; pinch = 0; cam.vy = cam.vp = 0; cam.goal = null; stamp = e.timeStamp; if (pending) { look(); ghost = spot(e.clientX, e.clientY); } };
+view.onpointermove = e => {
+  const p = ptr.get(e.pointerId); if (!p) { if (pending && e.pointerType === 'mouse') { look(); ghost = spot(e.clientX, e.clientY); } else if (!pending) view.style.cursor = pick(e.clientX, e.clientY) ? 'pointer' : ''; return; }
+  const dx = e.clientX - p[0], dy = e.clientY - p[1]; ptr.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.hypot(dx, dy);
+  if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) cam.zoom = clamp(cam.zoom * pinch / d, .45, 1.6); pinch = d; return; }
+  if (moved < 7) return; if (pending) ghost = null;
+  const s = 5.2 / Math.min(innerWidth, 900), dt = Math.max(8, e.timeStamp - stamp) / 1000; stamp = e.timeStamp; cam.yaw -= dx * s; cam.pitch += dy * s * .7; cam.vy = clamp(-dx * s / dt, -5, 5); cam.vp = clamp(dy * s * .7 / dt, -3, 3);
+};
+view.onpointerup = view.onpointercancel = e => { if (!ptr.delete(e.pointerId)) return; pinch = 0; held = 0; if (e.timeStamp - stamp > 90) cam.vy = cam.vp = 0; if (e.type !== 'pointerup' || moved >= 7 || ptr.size) return; look(); if (pending) hang(spot(e.clientX, e.clientY)); else { const it = pick(e.clientX, e.clientY); if (it) openCard(it.id); } };
+view.addEventListener('wheel', e => { e.preventDefault(); cam.zoom = clamp(cam.zoom * Math.exp(clamp(e.deltaY, -80, 80) * .0022), .45, 1.6); held = 0; }, { passive: false });
+view.onkeydown = e => { const k = { ArrowLeft: ['yaw', -.15], ArrowRight: ['yaw', .15], ArrowUp: ['pitch', .1], ArrowDown: ['pitch', -.1] }[e.key]; if (k) { cam[k[0]] += k[1]; cam.goal = null; } else if (e.key === '+' || e.key === '=') cam.zoom = clamp(cam.zoom * .9, .45, 1.6); else if (e.key === '-') cam.zoom = clamp(cam.zoom * 1.1, .45, 1.6); else return; e.preventDefault(); held = 0; };
+addEventListener('keydown', e => { if (e.key === 'Escape' && pending && !document.querySelector('dialog[open]')) endAim(); });
+
+// ---------- Lưu giữ: kho chung của trang, hoặc máy này nếu mở như tệp riêng ----------
+const items = new Map(); let store = null, owner = false, pending = null, moving = null, busy = false;
+function clean(id, d) { // dữ liệu do người khác ghi nên kiểm lại từng trường
+  const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '', p = Array.isArray(d.p) && d.p.length === 3 && d.p.every(Number.isFinite) ? d.p.map(v => clamp(v, -4, 4)) : null; if (!p) return null;
+  return { id, p, shape: Object.hasOwn(ART, d.shape) ? d.shape : 'thu', color: /^#[0-9a-f]{6}$/i.test(d.color) ? d.color : '#cf4b5e', size: clamp(+d.size || 1, .5, 3), word: str(d.word, 24), img: /^data:image\/(png|jpeg|webp);base64,/.test(d.img) ? str(d.img, 90000) : '', to: str(d.to, 60), from: str(d.from, 60), letter: d.letter === true, year: Number.isInteger(d.year) ? d.year : noelYear() };
+}
+// Kho chung: khoá dưới đây là khoá công khai, chỉ gọi được năm hàm trong db/setup.sql
+const API = 'https://tkppsdttpnwbcorrjqrh.supabase.co/rest/v1/rpc/', PUBLIC_KEY = 'sb_publishable_isoBvaExhlc0uvFkIoRajA_1Tr02f-N';
+// Link riêng của chủ cây có dạng .../#chu=<khoá>. Cất khoá vào trình duyệt rồi xoá khỏi thanh địa chỉ để không lỡ tay gửi cho người khác
+const linkKey = new URLSearchParams(location.hash.slice(1)).get('chu'), viaLink = !!linkKey; let kept = null;
+try { kept = localStorage.getItem('cay-thong-chu'); } catch {}
+let ownKey = linkKey || kept;
+if (viaLink) history.replaceState(null, '', location.pathname + location.search);
+async function rpc(name, args) {
+  const r = await fetch(API + name, { method: 'POST', headers: { apikey: PUBLIC_KEY, 'content-type': 'application/json' }, body: JSON.stringify(args), signal: AbortSignal.timeout(15000) });
+  const t = await r.text(); if (!r.ok) { let code = ''; try { code = JSON.parse(t).message; } catch {} throw Object.assign(Error(code || 'HTTP ' + r.status), { code }); }
+  return t ? JSON.parse(t) : null;
+}
+let rev = -1, line = Promise.resolve();
+async function sync() { // chỉ tải món mới hoặc vừa đổi kể từ lần trước
+  const t0 = Date.now(), r = await rpc('noel_tree', { p_since: rev, p_key: ownKey }), d = r.now - (t0 + Date.now()) / 2; skew = Math.abs(d) > 3000 ? d : 0; owner = r.owner; opens = r.opens;
+  if (r.ids) { const keep = new Set(r.ids); for (const id of items.keys()) if (!keep.has(id)) items.delete(id); for (const d of r.items) { const it = clean(d.id, d); if (it) items.set(it.id, it); } rev = r.rev; refresh(); }
+}
+const pull = () => line = line.then(sync, sync);
+const after = p => p.then(() => { pull().catch(() => {}); }); // ghi xong thì lấy lại cây ngay, lỡ lấy hụt thì lần sau có
+const remote = {
+  put: (id, d, text) => after(rpc('noel_hang', { p_id: id, p_item: d, p_letter: text })),
+  move: (id, p) => after(rpc('noel_move', { p_id: id, p_spot: p, p_key: ownKey })),
+  drop: id => after(rpc('noel_drop', { p_id: id, p_key: ownKey })),
+  read: id => rpc('noel_read', { p_id: id, p_key: ownKey }),
+};
+async function connect() {
+  const wait = setTimeout(() => say('Đang nối với cây thông…', 1e9, 'wait'), 3000); let lost = false;
+  for (;;) {
+    if (!document.hidden || !store) try {
+      await pull(); clearTimeout(wait); if (lost || $('say').firstElementChild.className === 'wait') hush(); lost = false;
+      if (!store) { store = remote; 
+        if (viaLink && owner) { try { localStorage.setItem('cay-thong-chu', ownKey); } catch {} say('Chào chủ cây! Link riêng đã nhận trên máy này.', 6000, 'ok'); }
+        else if (viaLink) { ownKey = kept; say('Link riêng này không đúng, bạn đang xem như bình thường.', 7000, 'bad'); } }
+    } catch { clearTimeout(wait); if (!lost) say(store ? 'Mất kết nối, trang đang tự nối lại…' : 'Chưa nối được với cây thông, trang đang thử lại…', 1e9, 'wait'); lost = true; }
+    await new Promise(r => setTimeout(r, lost ? 5000 : 15000));
+  }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && store) pull().catch(() => {}); });
+
+// ---------- Giao diện ----------
+function hush() { clearTimeout(say.timer); const b = $('say'); if (!b.hidden) b.hidePopover?.(); b.hidden = true; }
+function say(text, ms = 4200, kind = '') { // popover để nổi lên trên cả bảng đang mở
+  hush(); const b = $('say'), [p] = b.children; p.className = kind; p.children[0].textContent = { ok: '✓', bad: '!' }[kind] || ''; p.children[1].textContent = text; b.hidden = false; b.showPopover?.(); if (ms < 1e9) say.timer = setTimeout(hush, ms);
+}
+const nameOf = it => it.word ? it.word : it.img ? 'Tấm ảnh' : ART[it.shape][0];
+const titleOf = it => nameOf(it) + (it.to ? ' gửi ' + it.to : '') + (it.from ? ', từ ' + it.from : '');
+const allowed = () => { if (!store) say('Cây chưa sẵn sàng, đợi một chút nhé.', 4200, 'wait'); return !!store; };
+const readable = it => it.letter && owner && left() <= 0; // khách không bao giờ đọc được lời thư
+$('art').innerHTML = Object.entries(ART).map(([k, [n]], i) => `<label title="${n}"><input type="radio" name="shape" id="s-${k}" value="${k}" aria-label="${n}"${i ? '' : ' checked'}><canvas width="120" height="120"></canvas></label>`).join('');
+$('tint').parentNode.insertAdjacentHTML('beforebegin', [['#cf4b5e', 'Đỏ'], ['#e0a63c', 'Vàng'], ['#3f8f5f', 'Xanh lá'], ['#4f7fd0', 'Xanh dương'], ['#a56cc9', 'Tím']].map(([c, n]) => `<button type="button" value="${c}" style="--c:${c}" title="${n}" aria-label="${n}"></button>`).join(''));
+const paintArt = () => document.querySelectorAll('#art label').forEach(l => drawArt(l.children[1], { shape: l.children[0].value, color: $('tint').value }));
+let shot = '', ready = null; // ảnh đã thu nhỏ của món đang soạn
+const draft = () => ({ shape: document.querySelector('#art input:checked').value, color: $('tint').value, size: +$('size').value, word: shot ? '' : $('word').value.trim(), img: shot });
+function paintMark() { // con tem luôn cho thấy đúng món sắp treo
+  const d = draft(); drawArt($('mark'), d); $('mark').style.scale = (.5 + d.size * .22).toFixed(2); $('art').classList.toggle('off', !!(d.word || d.img)); $('pickT').textContent = shot ? 'Đổi ảnh' : 'Dùng ảnh';
+  const own = ![...$('dye').querySelectorAll('button')].filter(b => { const on = b.value === d.color; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); return on; }).length; $('tint').parentNode.classList.toggle('on', own); $('tint').parentNode.style.setProperty('--c', own ? d.color : '#f6e9d2');
+}
+$('tint').oninput = () => { paintArt(); paintMark(); }; $('tint').oninput();
+$('dye').onclick = e => { if (e.target.value && e.target.type === 'button') { $('tint').value = e.target.value; $('tint').oninput(); } };
+$('size').oninput = paintMark;
+$('art').onclick = e => { if (e.target.type === 'radio') { $('word').value = $('photo').value = shot = ''; paintMark(); } };
+$('word').oninput = () => { if ($('word').value) $('photo').value = shot = ''; paintMark(); };
+$('photo').onchange = () => { const file = $('photo').files[0]; if (!file) return; ready = shrink(file).then(x => { if ($('photo').files[0] === file) { shot = x; $('word').value = ''; paintMark(); } }, () => { $('photo').value = shot = ''; paintMark(); $('pickT').textContent = 'Ảnh này không đọc được'; }); };
+$('add').onclick = () => { if (!allowed()) return; $('seal').textContent = left(noelYear()) > 0 ? 'Lời thư niêm phong tới 0 giờ ngày 25/12/2026 và chỉ chủ cây đọc được. Tên gửi, ký tên và món treo thì ai cũng thấy.' : 'Chỉ chủ cây đọc được lời thư. Tên gửi, ký tên và món treo thì ai cũng thấy.'; $('ink').style.visibility = left(noelYear()) > 0 ? '' : 'hidden'; $('inkY').textContent = noelYear(); if (!$('photo').files.length) shot = ''; paintMark(); $('make').showModal(); };
+document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
+document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close(); } }));
+async function shrink(file) { const b = await createImageBitmap(file), n = Math.min(b.width, b.height), c = document.createElement('canvas'); c.width = c.height = 200; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 200, 200); x.drawImage(b, (b.width - n) / 2, (b.height - n) / 2, n, n, 0, 0, 200, 200); return c.toDataURL('image/jpeg', .82); }
+$('form').onsubmit = async e => {
+  e.preventDefault(); await ready;
+  pending = { ...draft(), to: $('to').value.trim(), from: $('from').value.trim(), text: $('text').value.trim() };
+  $('make').close(); startAim();
+};
+function startAim() {
+  drawArt($('aimArt'), pending); $('aimStamp').style.setProperty('--sky', skyOf(moving || '')); $('aimT').textContent = moving ? 'Chạm vào chỗ mới' : 'Chạm vào chỗ muốn treo'; $('auto').textContent = moving ? 'Chọn giúp mình' : 'Treo giúp mình';
+  $('aim').hidden = false; $('hud').hidden = true; hush(); $('bar').hidden = true; view.classList.add('aim'); view.style.cursor = ''; view.focus({ preventScroll: true }); }
+function endAim() { pending = ghost = moving = null; $('aim').hidden = true; $('hud').hidden = $('bar').hidden = false; view.classList.remove('aim'); }
+$('stop').onclick = endAim;
+$('auto').onclick = () => { const a = cam.yaw + (Math.random() - .5) * 1.5, y = BASE + .15 + Math.random() * 1.7, r = radius(y) * 1.02; hang([Math.sin(a) * r, y, Math.cos(a) * r]); };
+async function hang(p) {
+  if (busy || !pending) return; busy = true; p = p.map(v => +v.toFixed(3)); ghost = p;
+  try {
+    if (moving) { await store.move(moving, p); say('Đã dời sang chỗ mới.', 4200, 'ok'); }
+    else { const { text, ...d } = pending, year = noelYear(); await store.put(pending.key ??= crypto.randomUUID(), { ...d, p }, text); say(!text ? 'Đã treo lên cây.' : left(year) > 0 ? 'Đã treo và niêm phong. Hẹn mở vào Noel.' : 'Đã treo thư lên cây.', 4200, 'ok'); for (const i of ['word', 'photo', 'text', 'to', 'from']) $(i).value = ''; }
+    endAim();
+  } catch (e) { say({ full: 'Cây đã đầy, chưa treo thêm được nữa.', too_many: 'Bạn treo hơi nhiều rồi, nghỉ một lúc rồi treo tiếp nhé.', bad_item: 'Món này không treo được, thử đổi ảnh hoặc rút ngắn thư nhé.' }[e?.code] || 'Chưa treo được, thư của bạn vẫn còn đây. Chạm lại để thử lần nữa.', 7000, 'bad'); }
+  busy = false;
+}
+let current = null, sure = false, opened = null, trouble = '';
+const hashOf = id => [...id].reduce((s, c) => s * 31 + c.charCodeAt(0) >>> 0, 7), skyOf = id => ['#0c1736,#3a578a', '#08241f,#3b7a62', '#241238,#75508f'][hashOf(id) % 3]; // mỗi món giữ một màu trời riêng
+const postmark = $('ink').cloneNode(true); postmark.removeAttribute('id'); postmark.lastElementChild.lastElementChild.removeAttribute('id'); $('addr').after(postmark);
+function fold() { opened = null; trouble = ''; $('env').classList.remove('open'); $('paper').textContent = $('sign').textContent = ''; }
+function openCard(id) {
+  const it = items.get(id); if (!it) return; current = id; sure = false; fold(); $('drop').textContent = 'Gỡ xuống'; $('move').hidden = $('drop').hidden = !owner;
+  $('cardT').textContent = nameOf(it); drawArt($('cardArt'), it); $('cardStamp').style.setProperty('--sky', skyOf(id)); $('env').classList.toggle('solo', !it.letter); postmark.lastElementChild.lastElementChild.textContent = it.year;
+  $('addr').replaceChildren(...[['Gửi', it.to], ['Từ', it.from]].filter(x => x[1]).map(([k, v]) => { const d = document.createElement('div'), s = document.createElement('small'); s.textContent = k; d.append(s, v); return d; })); if (it.letter && !it.to && !it.from) $('addr').textContent = 'Thư không đề tên';
+  fillCard(); if (!$('card').open) $('card').showModal();
+}
+function fillCard() {
+  const it = items.get(current); if (!it) { $('card').close(); return; } const ms = left(it.year), locked = it.letter && ms > 0; $('wait').hidden = !locked; $('crack').disabled = !readable(it) || opened === current;
+  if (locked) $('wait').textContent = countdown(ms);
+  const line = !it.letter ? 'Món này không giấu thư.' : locked ? `Thư đang niêm phong, ${owner ? 'bạn' : 'chủ cây'} mở được từ 0 giờ ngày 25/12/${it.year}.` : !owner ? 'Chỉ chủ cây mở được lá thư này.' : opened !== current ? trouble || 'Chạm vào dấu sáp để mở thư.' : $('env').classList.contains('open') ? 'Giáng sinh an lành.' : 'Đang mở thư…';
+  if ($('note').textContent !== line) $('note').textContent = line;
+}
+$('crack').onclick = async () => {
+  const id = current, it = items.get(id); if (!it || !readable(it) || opened === id) return; opened = id; fillCard();
+  try { const t = await store.read(id); if (id !== current || opened !== id) return; $('paper').textContent = t || 'Lá thư này trống.'; $('sign').textContent = it.from; $('env').classList.add('open'); }
+  catch { if (id !== current) return; opened = null; trouble = 'Chưa mở được thư. Chạm lại để thử lần nữa.'; }
+  fillCard(); if (opened) $('cardT').focus();
+};
+$('card').onclose = () => { if ($('card').open) return; current = null; fold(); };
+$('move').onclick = () => { const it = items.get(current); $('card').close(); if (!it || !allowed()) return; moving = it.id; pending = { ...it }; startAim(); };
+$('drop').onclick = async () => { const id = current, it = items.get(id); if (!it) return; if (!sure) { sure = true; $('drop').textContent = it.letter ? 'Gỡ và xoá luôn lá thư?' : 'Chắc chắn gỡ?'; return; } try { await store.drop(id); $('card').close(); say('Đã gỡ xuống.', 4200, 'ok'); } catch { say('Chưa gỡ được, thử lại nhé.', 5000, 'bad'); } };
+$('all').onclick = () => {
+  const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text) x.textContent = text; return x; };
+  const row = it => {
+    const b = el('button'), st = el('span', 'stamp'), sky = el('span'), cv = el('canvas'), who = [it.to && 'gửi ' + it.to, it.from && 'từ ' + it.from].filter(Boolean).join(', ');
+    cv.width = cv.height = 164; drawArt(cv, it); sky.append(cv); st.append(sky); st.style.setProperty('--sky', skyOf(it.id)); st.style.setProperty('--tilt', (hashOf(it.id) % 5 - 2) * 1.2 + 'deg');
+    b.append(st); if (it.letter && !readable(it)) b.append(el('span', 'wax', '♥')); b.append(el('b', '', nameOf(it))); if (who) b.append(el('small', '', who)); b.title = b.ariaLabel = titleOf(it);
+    b.onclick = () => { $('list').close(); cam.goal = [Math.atan2(it.p[0], it.p[2]), .06]; held = -3; openCard(it.id); }; return b;
+  };
+  const all = [...items.values()], put = (name, list) => { if (!list.length) return; const sheet = el('div', 'sheet'); sheet.append(...list.map(row)); $('rows').append(el('h3', '', `${name} (${list.length})`), sheet); };
+  $('rows').replaceChildren(); put('Thư đọc được rồi', all.filter(readable)); put(left() > 0 ? 'Thư đang niêm phong' : 'Thư gửi chủ cây', all.filter(i => i.letter && !readable(i))); put('Đồ trang trí', all.filter(i => !i.letter));
+  if (!all.length) { const box = el('div', 'none'), go = el('button', 'send', 'Treo món đầu tiên'); go.onclick = () => { $('list').close(); $('add').click(); }; box.append(el('p', '', 'Cây còn trống.'), go); $('rows').append(box); }
+  $('list').showModal();
+};
+function paintBar() { $('spin').setAttribute('aria-pressed', spinning); $('spin').ariaLabel = 'Tự xoay: ' + (spinning ? 'đang bật' : 'đang tắt'); $('style').ariaLabel = pixels ? 'Đổi sang kiểu ghép chữ' : 'Đổi sang kiểu pixel'; [...$('style').children].forEach((x, i) => x.classList.toggle('on', !i === pixels)); }
+paintBar();
+$('spin').onclick = () => { spinning = !spinning; paintBar(); say(spinning ? 'Cây tự xoay.' : 'Cây đứng yên.', 1600); };
+$('style').onclick = () => { pixels = !pixels; paintBar(); say(pixels ? 'Kiểu pixel.' : 'Kiểu ghép chữ.', 1600); resize(); };
+$('again').onclick = () => { if (!still) time = 0; }; $('again').hidden = still;
+function refresh() {
+  const post = [...items.values()].filter(i => i.letter), shut = post.filter(i => !readable(i)).length, ms = left(noelYear()), n = items.size;
+  $('count').textContent = n; $('grow').style.strokeDashoffset = 1 - grown(); $('hudY').textContent = noelYear();
+  $('label').textContent = LABEL; $('label').hidden = ms <= 0; $('left').textContent = ms > 0 ? countdown(ms) : 'Giáng sinh an lành';
+  $('tally').textContent = !n ? 'Cây còn trống' : [n + ' món trên cây', shut && shut + (ms > 0 ? ' thư niêm phong' : ' thư gửi chủ cây'), post.length - shut && post.length - shut + ' thư mở được'].filter(Boolean).join(', ');
+  if ($('card').open) fillCard();
+}
+setInterval(refresh, 1000); refresh();
+if (gl) {
+  const start = () => { G = null; buildScene(); resize(); }; start(); requestAnimationFrame(tick);
+  addEventListener('resize', resize); view.addEventListener('webglcontextlost', e => e.preventDefault()); view.addEventListener('webglcontextrestored', start);
+}
+connect();
+}
+</script>
+</body>
+</html>
