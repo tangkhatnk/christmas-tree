@@ -14,6 +14,7 @@ create table noel.items (
   id uuid primary key,
   d jsonb not null,
   rev bigint not null,
+  dev bytea unique,                   -- salted hash of the visitor's browser code: one item each, null for the owner
   at timestamptz not null default now()
 );
 create table noel.letters (
@@ -51,24 +52,28 @@ begin
   return p;
 end $$;
 
-create function public.noel_hang(p_id uuid, p_item jsonb, p_letter text default '')
+create function public.noel_hang(p_id uuid, p_item jsonb, p_letter text, p_dev uuid, p_key text default null)
 returns void language plpgsql security definer set search_path = '' as $$
 declare
   h json := nullif(current_setting('request.headers', true), '')::json;
-  s noel.state; w bytea; img text := coalesce(p_item->>'img', ''); body text := btrim(coalesce(p_letter, ''));
+  s noel.state; w bytea; me bytea; img text := coalesce(p_item->>'img', ''); body text := btrim(coalesce(p_letter, ''));
 begin
-  if p_id is null or length(body) > 5000 or length(img) > 40000
+  if p_id is null or p_dev is null or length(body) > 5000 or length(img) > 40000
      or coalesce(p_item->>'shape', '') !~ '^[a-z]{2,8}$' or coalesce(p_item->>'color', '') !~ '^#[0-9a-fA-F]{6}$'
      or (img <> '' and img !~ '^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
      or jsonb_typeof(p_item->'size') is distinct from 'number' then raise exception 'bad_item'; end if;
   update noel.state set rev = rev + 1 where one returning * into s;   -- the row lock also puts writers in order
   if exists (select 1 from noel.items where id = p_id) then return; end if;  -- the same item sent again after a lost reply
+  if not noel.is_owner(p_key) then
+    me := sha256(convert_to(s.salt || p_dev::text, 'UTF8'));
+    if exists (select 1 from noel.items where dev = me) then raise exception 'already'; end if;
+  end if;
   w := sha256(convert_to(s.salt || coalesce(h->>'cf-connecting-ip', split_part(h->>'x-forwarded-for', ',', 1), ''), 'UTF8'));
   delete from noel.hits where at < now() - interval '1 hour';
   if (select count(*) from noel.hits where who = w) >= 60 then raise exception 'too_many'; end if;
   if (select count(*) from noel.items) >= 1500 then raise exception 'full'; end if;
   insert into noel.hits (who) values (w);
-  insert into noel.items (id, rev, d) values (p_id, s.rev, jsonb_build_object(
+  insert into noel.items (id, rev, dev, d) values (p_id, s.rev, me, jsonb_build_object(
     'p', noel.spot(p_item->'p'), 'shape', p_item->>'shape', 'color', p_item->>'color',
     'size', least(3, greatest(0.5, (p_item->>'size')::numeric)), 'word', left(coalesce(p_item->>'word', ''), 24), 'img', img,
     'to', left(coalesce(p_item->>'to', ''), 60), 'from', left(coalesce(p_item->>'from', ''), 60),
@@ -98,7 +103,7 @@ begin
   delete from noel.items where id = p_id;
 end $$;
 
-revoke all on function public.noel_tree(bigint, text), public.noel_hang(uuid, jsonb, text), public.noel_read(uuid, text),
+revoke all on function public.noel_tree(bigint, text), public.noel_hang(uuid, jsonb, text, uuid, text), public.noel_read(uuid, text),
   public.noel_move(uuid, jsonb, text), public.noel_drop(uuid, text) from public;
-grant execute on function public.noel_tree(bigint, text), public.noel_hang(uuid, jsonb, text), public.noel_read(uuid, text),
+grant execute on function public.noel_tree(bigint, text), public.noel_hang(uuid, jsonb, text, uuid, text), public.noel_read(uuid, text),
   public.noel_move(uuid, jsonb, text), public.noel_drop(uuid, text) to anon, authenticated;
