@@ -368,7 +368,8 @@ function buildScene() {
       else if(kind<2.5){ float age=T-pos.x, x=age/(.6+1.1*pos.y); plus=step(.55,pos.z); lift=.1; vec3 d=vec3(sin(spk.y),cos(spk.y*1.7),cos(spk.y)); p=path(front(pos.x))+d*(.05+.15*age)-vec3(0.,.20*age*age,0.); k=age<0.||x>1.?0.:pow(1.-x,1.4)*(.65+.35*sin(age*22.+spk.y)); }
       else if(kind<3.5){ float age=T-${STAR}, x=age/(1.1+.9*fract(spk.y*5.3)); lift=.2; p=tip+pos*(1.-exp(-2.6*age))-vec3(0.,.28*age*age,0.); k=age<0.||x>1.?0.:pow(1.-x,1.3)*(.7+.3*sin(age*19.+spk.y)); }
       else if(kind<4.5){ plus=pos.x; lift=.25; float up=clamp((T-${CLIMB})/${(STAR - CLIMB).toFixed(2)},0.,1.); p=mix(path(front(T)),tip,up); p.y+=.22*sin(3.1416*up); k=1.-smoothstep(${STAR},${STAR}+.35,T); z=(1.+.18*sin(T*31.))*(1.+1.4*smoothstep(${STAR}-.08,${STAR}+.05,T)); }
-      else { plus=0.; p.y=mod(pos.y-t*spk.y,3.9)-.05; p.xz+=.09*vec2(sin(t*.7+pos.x*9.),cos(t*.6+pos.z*9.)); k=.8*smoothstep(-.05,.12,p.y)*smoothstep(3.85,3.4,p.y); }
+      else { plus=0.; const vec3 B=vec3(18.,11.,18.); vec3 mid=eye+F*7.5; p=pos*B; p.y-=t*spk.y; p.xz+=.09*vec2(sin(t*.7+pos.x*90.),cos(t*.6+pos.z*90.)); // khối tuyết lặp vô tận, luôn bao quanh chỗ đang nhìn nên không thấy rìa
+        vec3 q=mod(p-mid+B*.5,B)-B*.5, e=abs(q)/B*2.; p=mid+q; k=.85*smoothstep(1.,.8,max(e.x,max(e.y,e.z)))*smoothstep(0.,.12,p.y)*smoothstep(.5,1.6,dot(p-eye,F)); }
       if(k<.03) k=0.; gl_Position=P(p,lift); gl_PointSize=k<=0.?0.:max(1.,spk.x*z*px/gl_Position.w); c=col*k; }`,
     `in vec3 c; flat in float plus; out vec4 o; void main(){ vec2 q=abs(gl_PointCoord-.5)*2.; float r=length(q);
       float a=plus>.5?max(smoothstep(.24,.12,q.x)*smoothstep(1.,.55,q.y),smoothstep(.26,.14,q.y)*smoothstep(.8,.5,q.x)):smoothstep(1.,.3,r); if(a<.02) discard; o=vec4(c*a,a*.5*min(1.,max(c.r,c.g)*2.)); }`);
@@ -484,7 +485,7 @@ function buildScene() {
   for (let i = 0; i < 900; i++) pts.push(STAR * (i + rnd()) / 900, rnd(), rnd(), ...(i % 4 ? [1, .9, .62] : [1, .66, .68]), .05 + .07 * rnd() ** 2, rnd() * 40, 2);
   for (let i = 0; i < 130; i++) { const y = rnd() * 2 - 1, a = rnd() * TAU, r = Math.sqrt(1 - y * y), v = .35 + .95 * rnd(); pts.push(Math.cos(a) * r * v, y * v, Math.sin(a) * r * v, ...(i % 3 ? [1, .92, .66] : [1, 1, 1]), .06 + .05 * rnd(), rnd() * 40, 3); }
   pts.push(1, 0, 0, 1, .98, .9, .42, 0, 4, 0, 0, 0, 1, .85, .5, .26, 0, 4);
-  for (let i = 0; i < 420; i++) { const a = rnd() * TAU, r = 4.2 * Math.sqrt(rnd()); pts.push(Math.cos(a) * r, rnd() * 3.9, Math.sin(a) * r, .9, .94, 1, .022 + .02 * rnd(), .22 + .22 * rnd(), 5); }
+  for (let i = 0; i < 3600; i++) pts.push(rnd(), rnd(), rnd(), .9, .94, 1, .022 + .02 * rnd(), .22 + .22 * rnd(), 5);
   const MS = [['pos', 3], ['nor', 3], ['col', 3], ['rim', 2]];
   G = { bough, mesh, dots, sprite, cell, sky, blur, final, pixel, empty: gl.createVertexArray(), tex: new Map(), leaf,
     star: vao(mesh, star, MS), stem: vao(mesh, stem, MS), core: vao(mesh, core, MS), band: vao(mesh, band, MS), gifts: vao(mesh, gifts, MS), pts: vao(dots, pts, [['pos', 3], ['col', 3], ['spk', 3]]) };
