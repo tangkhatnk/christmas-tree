@@ -3,6 +3,7 @@
 A pixel-art Christmas tree anyone with the link can decorate: https://tangkhatnk.github.io/christmas-tree/
 
 - Hang ornaments, emoji, words or photos, and hide a letter inside any of them.
+- Each visitor can hang one item, counted per browser. The owner has no limit.
 - Letters stay sealed on the server until 00:00 on 25 December 2026 (Vietnam time). After that only the tree's owner can read them, using a private link.
 - Ornaments and the "to" and "from" names are visible to everyone.
 
