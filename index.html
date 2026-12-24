@@ -139,7 +139,7 @@
     #make { margin:auto auto 0; width:100vw; max-width:100vw; border-radius:14px 14px 0 0; max-height:92dvh; padding:16px 16px 0 }
     #list { width:calc(100vw - 12px); max-width:none; padding:0 14px 18px } #list header { margin:0 -14px; padding:16px 14px 10px }
     #make .look { gap:14px } .dye { gap:6px }
-    #hud { left:14px; bottom:74px; font-size:13px } #clock { right:14px; bottom:74px; max-width:calc(100% - 200px); font-size:13px } #clock svg { display:none } #left { font-size:22px } #bar { bottom:12px; gap:8px 6px; padding:0 6px } #all span { display:none } #bar #all { padding:0 9px; gap:5px } #bar #add { padding:0 11px 0 29px; font-size:14px } #add::after { left:11px }
+    #hud { left:14px; bottom:74px; font-size:13px } #clock { right:14px; bottom:74px; max-width:calc(100% - 200px); font-size:13px } #clock svg { display:none } #left { font-size:20px; white-space:nowrap } #bar { bottom:12px; gap:8px 6px; padding:0 6px } #all span { display:none } #bar #all { padding:0 9px; gap:5px } #bar #add { padding:0 11px 0 29px; font-size:14px } #add::after { left:11px }
     #aim { bottom:12px; width:calc(100% - 20px); display:grid; grid-template-columns:1fr auto; gap:10px 8px; padding:12px 12px 12px } #aim p { grid-column:1/-1; margin:0 0 0 72px; min-height:38px; align-content:center } #aim .stamp { left:12px; top:-14px; bottom:auto } #auto { background:#1c2c54 }
     #view3 button { min-width:40px } #style { gap:0; padding:0 } #style span { width:32px } button { padding:10px 12px }
   }
@@ -382,7 +382,7 @@ function buildScene() {
       float a=plus>.5?max(smoothstep(.24,.12,q.x)*smoothstep(1.,.55,q.y),smoothstep(.26,.14,q.y)*smoothstep(.8,.5,q.x)):smoothstep(1.,.3,r); if(a<.02) discard; o=vec4(c*a,a*.5*min(1.,max(c.r,c.g)*2.)); }`);
   const sprite = program(CAM + `uniform vec3 at; uniform vec3 how; out vec2 q; void main(){ q=vec2(gl_VertexID&1,gl_VertexID>>1); vec2 c=q*2.-1.; c.y-=1.; float s=sin(how.y),k=cos(how.y); c=mat2(k,s,-s,k)*c; c.y+=.55;
       gl_Position=P(blow(at)+(R*c.x+U*c.y)*how.x,.16+how.x*.5); q.y=1.-q.y; }`,
-    `in vec2 q; uniform vec3 how; uniform sampler2D tex; uniform float hard; out vec4 o; void main(){ vec4 c=texture(tex,q,-hard); if(c.a<mix(.08,.5,hard)) discard; vec3 x=c.rgb/c.a; x=x*vec3(1.,.97,.93); o=vec4(x*(1.02+how.z*.4),max(c.a,hard)); }`);
+    `in vec2 q; uniform vec3 how; uniform sampler2D tex; uniform float hard; out vec4 o; void main(){ vec4 c=texture(tex,q,-hard); if(c.a<mix(.08,.5,hard)) discard; vec3 x=c.rgb/c.a; x=x*vec3(1.,.97,.93); o=vec4(x*(1.+how.z*.1),max(c.a,hard)); }`);
   const QUAD = `out vec2 uv; void main(){ uv=vec2(gl_VertexID<<1&2,gl_VertexID&2); gl_Position=vec4(uv*2.-1.,0,1); }`;
   const cell = program(QUAD, `in vec2 uv; uniform sampler2D a; uniform float lod; out vec4 o; void main(){ vec4 s=textureLod(a,uv,lod); o=vec4(s.rgb,min(1.,s.a*2.)); }`);
   // Đêm tuyết: dò tia từ mắt nhìn ra các vòng cảnh quanh cây (núi, rừng, đồi, nhà gỗ), vòng gần trôi nhanh hơn vòng xa khi xoay
@@ -502,15 +502,16 @@ let quality = 1, pixels = true;
 const newTex = (w, h, min = gl.LINEAR, mag = min) => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, min); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   const wrap = w ? gl.CLAMP_TO_EDGE : gl.REPEAT; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap); if (w) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); return x; };
 const target = (w, h, min) => { const tex = newTex(w, h, min), fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); return { tex, fb, w, h }; };
-// Kiểu pixel: một ô bằng mấy điểm ảnh thật. Phóng ra xa thì ô nhỏ lại để cây vẫn đủ ô mà giữ nét
-const cellSize = () => Math.max(1, Math.round(Math.max(innerHeight, innerWidth * .8) * (devicePixelRatio || 1) / 288 / Math.max(1, cam.zoom)));
+// Kiểu pixel: một ô bằng mấy điểm ảnh thật. Cây đứng càng xa (phóng ra, hay màn hình dọc) thì ô càng nhỏ để cây vẫn đủ ô mà giữ nét
+const distance = () => Math.max(5.1, 3.3 * innerHeight / innerWidth) * cam.zoom;
+const cellSize = () => Math.max(1, Math.round(Math.max(innerHeight, innerWidth * .6) * (devicePixelRatio || 1) / 288 / Math.max(1, distance() / 5.1)));
 function resize() { // mỗi chữ chiếm số điểm ảnh nguyên để không bị vân sọc
   const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.6e6 / (W * H))) * quality;
   const real = devicePixelRatio || 1, dot = cellSize();
   const ch = pixels ? 1 : Math.max(5, Math.round(H * dpr / 183)), cw = pixels ? 1 : Math.max(3, Math.round(ch / 1.75)), cols = Math.ceil(pixels ? W * real / dot : W * dpr / cw), rows = Math.ceil(pixels ? H * real / dot : H * dpr / ch), w = cols * cw, h = rows * ch;
   view.width = w; view.height = h; view.classList.toggle('px', pixels); view.style.width = pixels ? cols * dot / real + 'px' : ''; view.style.height = pixels ? rows * dot / real + 'px' : '';
   if (G.S) { for (const k of ['S', 'K', 'C', 'A', 'B', 'D', 'E']) { gl.deleteTexture(G[k].tex); gl.deleteFramebuffer(G[k].fb); } gl.deleteTexture(G.ink); gl.deleteRenderbuffer(G.rc); gl.deleteRenderbuffer(G.rd); gl.deleteFramebuffer(G.ms); }
-  G.S = target(w, h, gl.LINEAR_MIPMAP_LINEAR); const sharp = !pixels ? 4 : cam.zoom > 1.1 ? 1 : 2; G.K = target(cols * sharp, rows * sharp); G.C = target(cols, rows); for (const k of ['A', 'B', 'D', 'E']) G[k] = target(cols, rows);
+  G.S = target(w, h, gl.LINEAR_MIPMAP_LINEAR); const sharp = !pixels ? 4 : cols * rows > 1.2e5 ? 1 : 2; G.K = target(cols * sharp, rows * sharp); G.C = target(cols, rows); for (const k of ['A', 'B', 'D', 'E']) G[k] = target(cols, rows);
   G.ms = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, G.ms); const n = pixels ? 0 : Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
   for (const [k, f, at] of [['rc', gl.RGBA8, gl.COLOR_ATTACHMENT0], ['rd', gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]]) { G[k] = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, G[k]); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, f, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, G[k]); }
   const chars = [...WORDS], L = chars.length, ink = document.createElement('canvas'); ink.width = L * cw; ink.height = L * ch; const x = ink.getContext('2d');
@@ -524,7 +525,7 @@ function resize() { // mỗi chữ chiếm số điểm ảnh nguyên để khô
 const cam = { yaw: .5, pitch: .06, zoom: 1, vy: 0, vp: 0, goal: null };
 let E, basis, lens, aspect;
 function look() {
-  aspect = innerWidth / innerHeight; const d = Math.max(5.1, 3.3 / aspect) * cam.zoom, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), aimY = 1.27;
+  aspect = innerWidth / innerHeight; const d = distance(), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), aimY = 1.27;
   E = [sy * cp * d, aimY + sp * d, cy * cp * d]; basis = { R: [cy, 0, -sy], F: [-sy * cp, -sp, -cy * cp], U: [-sy * sp, cp, -cy * sp] }; lens = [2.2 / aspect, 2.2];
 }
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -537,7 +538,8 @@ function spot(x, y) { // chạm trúng tán cây, nền tuyết, hay khoảng kh
   if (d[1] < 0) { const p = along(d, -(E[1] - .12) / d[1]); if (Math.hypot(p[0], p[2]) < 4) return p; }
   const f = [basis.F[0], 0, basis.F[2]], p = along(d, -dot(E, f) / dot(d, f)); return p.map((v, i) => clamp(v, i === 1 ? .1 : -4, 4));
 }
-const sizeOf = it => it.size * (it.word ? .19 : .14) * (pixels ? 1.4 : 1); // ô vuông to nên món treo phải to hơn mới rõ hình
+// Cỡ vẽ: món to vẫn to hơn nhưng không che kín cây, và cây càng nhiều món thì mỗi món nhỏ lại một chút
+const sizeOf = it => it.size ** .6 * (it.word ? .19 : .14) * (pixels ? 1.3 : 1) * Math.min(1, (14 / Math.max(1, items.size)) ** .3);
 const seen = it => { const s = project(it.p); return hitTree(ray(s.x, s.y)) > s.z - .3; };
 function pick(x, y) {
   let best = null, near = 1e9;
