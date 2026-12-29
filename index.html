@@ -625,6 +625,7 @@ const API = 'https://tkppsdttpnwbcorrjqrh.supabase.co/rest/v1/rpc/', PUBLIC_KEY 
 const linkKey = new URLSearchParams(location.hash.slice(1)).get('chu'), viaLink = !!linkKey; let kept = null;
 try { kept = localStorage.getItem('cay-thong-chu'); } catch {}
 let ownKey = linkKey || kept;
+addEventListener('hashchange', () => location.reload()); // dán link riêng vào tab đang mở cây: trình duyệt chỉ đổi phần sau dấu #, không tự tải lại
 if (viaLink) history.replaceState(null, '', location.pathname + location.search);
 // Mỗi người treo một món: máy chủ nhớ theo mã ngẫu nhiên của trình duyệt này, chủ cây thì không giới hạn
 const recall = k => { try { return localStorage.getItem(k); } catch { return null; } }, keep = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
